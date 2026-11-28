@@ -19,6 +19,7 @@ use std::sync::Mutex;
 pub const PORTED: &[&str] = &[
     "season", "progress", "word", "notes", "calendar", "events", "forum", "echo", "leagues", "ranked", "live", "work",
     "perks", "life", "tournaments", "clans", "squads", "links", "shop", "recruit",
+    "invest", "discover", "boss", "market", "vault", "library", "downloads", "matches", "cups", "profile", "nova",
 ];
 const PAGE: i32 = 9;
 
@@ -76,6 +77,13 @@ pub fn field(block: &str, f: &str, v: &str) { st_set(&format!("{block}.{f}"), v)
 pub fn action(ctx: &Ctx, block: String, act: String) {
     let route = ROUTE.lock().unwrap().clone();
     if let Some(r) = web_route_for_action(&route, &act) { crate::web::open(ctx, r); return; }
+    if act == "visit" {
+        #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+        crate::desktop::open_url(&block);
+        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+        crate::web::open(ctx, route);
+        return;
+    }
     task(ctx, true, move |c| { let cl = c.client(); act_on(&route, &cl, &block, &act) }, |ui, c, msg| {
         if let Some(m) = msg { if !m.is_empty() { toast(ui, &m); } }
         crate::app::refresh(c);
@@ -199,6 +207,17 @@ fn build(route: &str, c: &Client) -> R<Vec<B>> {
         "links" => links(c),
         "shop" => shop(c),
         "recruit" => recruit(c),
+        "invest" => invest(c),
+        "discover" => discover(c),
+        "boss" => boss(c),
+        "market" => market(c),
+        "vault" => vault(c),
+        "library" => library(c),
+        "downloads" => downloads(c),
+        "matches" => matches(c),
+        "cups" => cups(c),
+        "profile" => profile(c),
+        "nova" => nova(c),
         _ => Ok(vec![B::empty(t("This section is not ported yet"))]),
     }
 }
@@ -286,8 +305,66 @@ fn act_on(route: &str, c: &Client, block: &str, act: &str) -> R<Option<String>> 
         ("shop", "unequip") => { post(c, "/api/locker/equip", json!({ "slot": block, "id": Value::Null }))?; Ok(None) }
         ("recruit", "interest") => { post(c, &format!("/api/recruit/{block}/interest"), json!({}))?; ok("Sent") }
         ("recruit", "delete") => { del(c, &format!("/api/recruit/{block}"))?; ok("Deleted") }
+        ("invest", "buy") | ("invest", "sell") => {
+            let q: f64 = fv(block, "qty").replace(',', ".").parse().unwrap_or(0.0);
+            if q <= 0.0 { return Err(t("Enter how many shares")); }
+            post(c, "/api/invest/trade", json!({ "sym": block, "side": act, "qty": (q * 10000.0).round() / 10000.0 }))?;
+            Ok(Some(tv(if act == "buy" { "Bought {q} {s}" } else { "Sold {q} {s}" }, &[("q", &q.to_string()), ("s", block)])))
+        }
+        ("invest", "pick") => { st_set("invest:sel", block); Ok(None) }
+        ("boss", "power") => { let r = post(c, "/api/boss/power", json!({ "id": block }))?; Ok(Some(tv("-{n} HP", &[("n", &thousands(n(&r, "dmg").max(n(&r, "hit"))))]))) }
+        ("boss", "summon") => { post(c, "/api/boss/summon", json!({}))?; ok("Summoned!") }
+        ("market", "buy") => { post(c, "/api/market/buy", json!({ "id": block }))?; ok("Bought!") }
+        ("market", "equip") => { let (slot, id) = block.split_once('|').unwrap_or(("", block)); post(c, "/api/market/equip", json!({ "slot": slot, "id": id }))?; ok("Equipped") }
+        ("vault", "buy") => { post(c, &format!("/api/vault/{block}/buy"), json!({}))?; ok("Added to your library") }
+        ("vault", "wish") => { post(c, &format!("/api/vault/{block}/wish"), json!({}))?; Ok(None) }
+        ("library", "add") => { let name = fv("lg", "name"); if name.is_empty() { return Ok(None); } post(c, "/api/library", json!({ "name": name }))?; st_set("lg.name", ""); Ok(None) }
+        ("library", "delete") => { del(c, &format!("/api/library/{block}"))?; ok("Deleted") }
+        ("library", st) if ["backlog", "playing", "done", "dropped"].contains(&st) => { patch(c, &format!("/api/library/{block}"), json!({ "status": st }))?; Ok(None) }
+        ("downloads", "add") => { let u = fv("dl", "url"); if !u.starts_with("http") { return Err(t("Paste an http(s) address")); } post(c, "/api/downloads", json!({ "url": u }))?; st_set("dl.url", ""); ok("Download started") }
+        ("downloads", "delete") => { del(c, &format!("/api/downloads/{block}"))?; ok("Deleted") }
+        ("matches", "add") => {
+            let num = |k: &str| fv("mt", k).parse::<i64>().unwrap_or(0);
+            post(c, "/api/matches", json!({ "game": or(fv("mt", "game"), "other"), "gameName": "", "mode": "casual", "result": or(fv("mt", "result").to_lowercase(), "win"), "kills": num("kills"), "deaths": num("deaths"), "assists": num("assists"), "score": 0, "place": 0, "minutes": 0, "map": "", "hero": "", "rank": "", "drill": "", "notes": fv("mt", "notes"), "at": crate::util::now_ms() }))?;
+            st_clear_prefix("mt."); ok("Saved")
+        }
+        ("matches", "delete") => { del(c, &format!("/api/matches/{block}"))?; ok("Deleted") }
+        ("cups", "join") => { post(c, &format!("/api/cups/{block}/join"), json!({}))?; ok("Joined") }
+        ("nova", "send") => nova_send(c),
+        ("nova", "new") => { st_set("nova:chat", ""); Ok(None) }
+        ("nova", "openchat") => { st_set("nova:chat", block); Ok(None) }
+        ("nova", "delete") => { del(c, &format!("/api/ai/chats/{block}"))?; if st_get("nova:chat") == block { st_set("nova:chat", ""); } ok("Deleted") }
         _ => Err(t("Not available")),
     }
+}
+
+/// Nova AI: the same chat the website uses. The answer comes as an event stream (`data: {"d": "…"}` lines); the
+/// conversation is then saved to the account (`PUT /api/ai/chats/:id`), so it shows on the web too.
+fn nova_send(c: &Client) -> R<Option<String>> {
+    let text = fv("nv", "text");
+    if text.is_empty() { return Ok(None); }
+    let mut id = st_get("nova:chat");
+    let mut msgs: Vec<Value> = if id.is_empty() { vec![] } else { arr(&get(c, &format!("/api/ai/chats/{id}"))?["chat"], "msgs") };
+    let now = crate::util::now_ms();
+    msgs.push(json!({ "role": "user", "content": text, "t": now }));
+    let send: Vec<Value> = msgs.iter().map(|m| json!({ "role": s(m, "role"), "content": s(m, "content") })).collect();
+    let raw = c.post_text("/api/ai/chat", &json!({ "messages": send, "mode": "chat", "model": "auto" })).map_err(|e| crate::util::err_text(&e))?;
+    let (mut answer, mut model, mut err) = (String::new(), String::new(), String::new());
+    for line in raw.lines() {
+        let Some(j) = line.strip_prefix("data: ") else { continue };
+        let Ok(ev) = serde_json::from_str::<Value>(j) else { continue };
+        if let Some(d) = ev.get("d").and_then(Value::as_str) { answer.push_str(d); }
+        if ev.get("done").is_some() { model = s(&ev, "model"); }
+        if let Some(e) = ev.get("error").and_then(Value::as_str) { err = e.to_string(); }
+    }
+    if answer.is_empty() && !err.is_empty() { return Err(err); }
+    msgs.push(json!({ "role": "assistant", "content": answer, "t": crate::util::now_ms(), "model": model }));
+    if id.is_empty() { id = format!("n{:x}", now).chars().take(16).collect(); }
+    let title: String = s(&msgs[0], "content").chars().take(60).collect();
+    let _ = c.put::<Value, _>(&format!("/api/ai/chats/{id}"), &json!({ "title": title, "msgs": msgs, "mode": "chat", "model": "auto" }));
+    st_set("nova:chat", &id);
+    st_set("nv.text", "");
+    Ok(None)
 }
 fn or(v: String, d: &str) -> String { if v.is_empty() { d.into() } else { v } }
 
@@ -795,6 +872,236 @@ fn recruit(c: &Client) -> R<Vec<B>> {
     Ok(out)
 }
 
+fn invest(c: &Client) -> R<Vec<B>> {
+    let m = get(c, "/api/invest/market")?;
+    let pf = get(c, "/api/invest/portfolio")?;
+    let stocks = arr(&m, "stocks");
+    let sel = or(st_get("invest:sel"), &stocks.first().map(|x| s(x, "sym")).unwrap_or_default());
+    let pl = f(&pf, "pl");
+    let mut out = vec![stats(&[(t("Portfolio"), thousands(f(&pf, "value") as i64)), (t("Invested"), thousands(f(&pf, "cost") as i64)), (t("Profit"), format!("{}{}", if pl >= 0.0 { "+" } else { "" }, thousands(pl as i64))), (t("Coins"), thousands(n(&pf, "coins")))])];
+    if let Some(x) = stocks.iter().find(|x| s(x, "sym") == sel) {
+        let ch = f(x, "change");
+        let held = arr(&pf, "rows").into_iter().find(|r| s(r, "sym") == sel).map(|r| f(&r, "qty")).unwrap_or(0.0);
+        out.push(B::new("form", sel.clone()).title(format!("{} · {}", s(x, "name"), s(x, "short")))
+            .sub(format!("{:.2} · {}{:.2}%{}", f(x, "price"), if ch >= 0.0 { "+" } else { "" }, ch, if held > 0.0 { format!(" · {} {held}", t("You own")) } else { String::new() }))
+            .field("qty", t("Shares"), "number").act("sell", t("Sell"), "danger").act("buy", t("Buy"), "primary"));
+    }
+    let rows = arr(&pf, "rows");
+    if !rows.is_empty() {
+        out.push(B::heading(t("Your shares")));
+        for r in rows { let p = f(&r, "pl"); out.push(B::item(s(&r, "sym"), format!("{} × {}", s(&r, "sym"), f(&r, "qty"))).sub(tv("Value {v}", &[("v", &thousands(f(&r, "value") as i64))])).tag(format!("{}{}", if p >= 0.0 { "+" } else { "" }, thousands(p as i64)), if p >= 0.0 { "#22c55e" } else { "#ef4444" }).act("pick", t("Trade"), "")); }
+    }
+    out.push(B::heading(t("Market")).sub(t("Real prices, paid with coins.")));
+    for x in stocks {
+        let ch = f(&x, "change");
+        let sym = s(&x, "sym");
+        out.push(B::item(sym.clone(), s(&x, "name")).sub(format!("{} · {:.2}", s(&x, "short"), f(&x, "price"))).icon("chart", if ch >= 0.0 { "#16a34a" } else { "#dc2626" }, "#334155")
+            .tag(format!("{}{:.2}%", if ch >= 0.0 { "+" } else { "" }, ch), if ch >= 0.0 { "#22c55e" } else { "#ef4444" }).act("pick", if sym == sel { t("Selected") } else { t("Trade") }, if sym == sel { "primary" } else { "" }));
+    }
+    Ok(out)
+}
+
+fn discover(c: &Client) -> R<Vec<B>> {
+    let tab = or(st_get("discover:tab"), "free");
+    let mut out = vec![tabs("tab:tab", &tab, &[("free", t("Free games")), ("deals", t("Store deals"))])];
+    if tab == "deals" {
+        for d in arr(&get(c, "/api/discover/deals?")?, "deals") {
+            out.push(B::item(s(&d, "url"), s(&d, "title")).sub(format!("{} · {:.2} $ ({} {:.2} $)", s(&d, "store"), f(&d, "price"), t("was"), f(&d, "normal"))).icon("tag", "#0d9488", "#2563eb").tag(format!("-{}%", n(&d, "savings")), "#22c55e").act("visit", t("Open"), ""));
+        }
+    } else {
+        for g in arr(&get(c, "/api/discover/free?")?, "games").into_iter().take(80) {
+            out.push(B::item(s(&g, "url"), s(&g, "title")).sub(format!("{} · {} · {}", s(&g, "genre"), s(&g, "platform"), s(&g, "publisher"))).body(s(&g, "text")).icon("gamepad", "#0d9488", "#2563eb").act("visit", t("Open"), ""));
+        }
+    }
+    Ok(out)
+}
+
+fn boss(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/boss")?;
+    let mut out = vec![];
+    let live = &d["live"];
+    if !live.is_null() {
+        let bo = &live["boss"];
+        out.push(B::item("", nmk(bo, "n")).icon("zap", &or(s(bo, "color"), "#dc2626"), "#9333ea").progress(f(live, "hp") / f(live, "max").max(1.0))
+            .sub(format!("{} / {} HP · {}", thousands(n(live, "hp")), thousands(n(live, "max")), tv("Ends in {t}", &[("t", &left(n(live, "end")))])))
+            .meta(tv("{n} fighters · your damage {d}", &[("n", &n(live, "fighters").to_string()), ("d", &thousands(n(live, "myDmg")))])));
+        out.push(B::heading(t("Powers")).sub(t("Every hit counts: the top fighters share the reward.")));
+        for p in arr(&d, "powers") { out.push(B::item(s(&p, "id"), nmk(&p, "n")).sub(tv("{n} damage", &[("n", &thousands(n(&p, "dmg")))])).icon("zap", "#dc2626", "#9333ea").act("power", coins(n(&p, "price")), "primary")); }
+        let top = arr(live, "top");
+        if !top.is_empty() { out.push(B::heading(t("Top fighters"))); for (i, x) in top.iter().enumerate() { out.push(B::item("", format!("#{} {}", i + 1, user(x))).meta(tv("{n} damage", &[("n", &thousands(n(x, "dmg")))]))); } }
+    } else {
+        out.push(B::item("", nmk(&d["nextBoss"], "n")).icon("zap", "#dc2626", "#9333ea").sub(tv("Next boss in {t}", &[("t", &left(n(&d, "next")))])).act("summon", t("Summon now"), "primary"));
+    }
+    Ok(out)
+}
+
+fn market(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/market")?;
+    let mut out = vec![B::heading(t("Profile cosmetics")).sub(t("Frames, banners, name effects and more for your profile."))];
+    let mut cats: Vec<String> = vec![];
+    for it in arr(&d, "items") { let k = s(&it, "cat"); if !cats.contains(&k) { cats.push(k); } }
+    let cur = or(st_get("market:cat"), &cats.first().cloned().unwrap_or_default());
+    let labels: Vec<(String, String)> = cats.iter().map(|k| (k.clone(), t(&cap(k)))).collect();
+    let tl: Vec<(&str, String)> = labels.iter().map(|(a, b)| (a.as_str(), b.clone())).collect();
+    out.push(tabs("tab:cat", &cur, &tl));
+    for it in arr(&d, "items").into_iter().filter(|x| s(x, "cat") == cur) {
+        let r = s(&it, "rarity");
+        let mut x = B::item(format!("{}|{}", s(&it, "cat"), s(&it, "id")), nmk(&it, "n")).sub(t(&cap(&r))).icon("star", rarity(&r), "#334155").tag(t(&cap(&r)), rarity(&r));
+        x = if b(&it, "equipped") { x.act("", t("Equipped"), "off") } else if b(&it, "owned") { x.act("equip", t("Equip"), "") } else { x.act("buy", coins(n(&it, "price")), "primary") };
+        if !b(&it, "owned") { x.id = s(&it, "id"); }
+        out.push(x);
+    }
+    Ok(out)
+}
+
+fn vault(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/vault")?;
+    let mut out = vec![];
+    let sec = |title: &str, list: Vec<Value>, out: &mut Vec<B>| {
+        if list.is_empty() { return; }
+        out.push(B::heading(t(title)));
+        for g in list.into_iter().take(24) {
+            let sale = &g["sale"];
+            let desc: String = s(&g, "desc").chars().take(160).collect();
+            let mut x = B::item(s(&g, "id"), s(&g, "title")).sub(format!("{} · {}", user(&g), arr(&g, "tags").iter().filter_map(Value::as_str).take(3).collect::<Vec<_>>().join(", "))).body(desc).icon("gamepad", "#2563eb", "#7c3aed");
+            x = if b(sale, "owned") { x.tag(t("In your library"), "#22c55e").act("play", t("Play"), "primary") } else if n(sale, "eff") > 0 { x.act("buy", coins(n(sale, "eff")), "primary") } else { x.act("buy", t("Get free"), "primary") };
+            if n(sale, "disc") > 0 { x = x.tag(format!("-{}%", n(sale, "disc")), "#ef4444"); }
+            out.push(x);
+        }
+    };
+    sec("Featured", arr(&d, "featured"), &mut out);
+    sec("Deals", arr(&d, "deals"), &mut out);
+    sec("Top sellers", arr(&d, "top"), &mut out);
+    sec("Best rated", arr(&d, "rated"), &mut out);
+    sec("New", arr(&d, "fresh"), &mut out);
+    sec("Free", arr(&d, "free"), &mut out);
+    if out.is_empty() { out.push(B::empty(t("No games in the store yet."))); }
+    Ok(out)
+}
+
+fn library(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/library")?;
+    let mut out = vec![B::new("form", "lg").field("name", t("Add a game"), "text").act("add", t("Add"), "primary")];
+    let games = arr(&d, "games");
+    if games.is_empty() { out.push(B::empty(t("Keep track of the games you play, finish and want to play."))); }
+    for st in ["playing", "backlog", "done", "dropped"] {
+        let list: Vec<&Value> = games.iter().filter(|g| s(g, "status") == st).collect();
+        if list.is_empty() { continue; }
+        out.push(B::heading(format!("{} · {}", t(&cap(st)), list.len())));
+        for g in list {
+            let mut x = B::item(s(g, "id"), s(g, "name")).sub(format!("{}{}", if n(g, "hours") > 0 { format!("{} h", n(g, "hours")) } else { String::new() }, s(g, "platform"))).icon("gamepad", "#7c3aed", "#ec4899");
+            for o in ["playing", "backlog", "done", "dropped"].iter().filter(|o| **o != st) { x = x.act(o, t(&cap(o)), ""); }
+            out.push(x.act("delete", t("Delete"), "danger"));
+        }
+    }
+    Ok(out)
+}
+
+fn downloads(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/downloads")?;
+    let u = &d["usage"];
+    let mut out = vec![
+        B::item("", t("Cloud downloads")).icon("download", "#0ea5e9", "#22c55e").sub(format!("{} / {}", crate::util::size(n(u, "used")), crate::util::size(n(u, "quota")))).progress(f(u, "used") / f(u, "quota").max(1.0)),
+        B::new("form", "dl").field("url", t("Address of the file (https://…)"), "text").act("add", t("Download to Drive"), "primary"),
+    ];
+    let list = arr(&d, "downloads");
+    if list.is_empty() { out.push(B::empty(t("No downloads yet."))); }
+    for x in list {
+        let st = s(&x, "status");
+        let mut it = B::item(s(&x, "id"), or(s(&x, "name"), &s(&x, "url"))).sub(format!("{} · {}", crate::util::size(n(&x, "size").max(n(&x, "got"))), t(&cap(&st)))).icon("download", "#0ea5e9", "#22c55e");
+        if n(&x, "size") > 0 && st != "done" { it = it.progress(f(&x, "got") / f(&x, "size")); }
+        out.push(it.act("delete", t("Delete"), "danger"));
+    }
+    Ok(out)
+}
+
+fn matches(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/matches")?;
+    let list = arr(&d, "entries");
+    let (mut w, mut k, mut de) = (0, 0, 0);
+    for e in &list { if s(e, "result") == "win" { w += 1; } k += n(e, "kills"); de += n(e, "deaths"); }
+    let mut out = vec![
+        stats(&[(t("Matches"), list.len().to_string()), (t("Win rate"), if list.is_empty() { "—".into() } else { format!("{}%", w * 100 / list.len()) }), (t("K/D"), if de == 0 { k.to_string() } else { format!("{:.2}", k as f64 / de as f64) }), (t("Kills"), thousands(k))]),
+        B::new("form", "mt").title(t("Log a match")).field("game", t("Game"), "text").field("result", t("Result (win, loss, draw)"), "text").field("kills", t("Kills"), "number").field("deaths", t("Deaths"), "number").field("assists", t("Assists"), "number").field("notes", t("Notes"), "text").act("add", t("Save"), "primary"),
+    ];
+    for e in list.iter().rev().take(100) {
+        let r = s(e, "result");
+        out.push(B::item(s(e, "id"), format!("{} · {}", or(s(e, "gameName"), &s(e, "game")), t(&cap(&s(e, "mode"))))).sub(format!("{} / {} / {} · {}", n(e, "kills"), n(e, "deaths"), n(e, "assists"), date(n(e, "at")))).body(s(e, "notes"))
+            .icon("chart", if r == "win" { "#16a34a" } else if r == "loss" { "#dc2626" } else { "#64748b" }, "#334155").tag(t(&cap(&r)), if r == "win" { "#22c55e" } else if r == "loss" { "#ef4444" } else { "#9aa0bf" }).act("delete", t("Delete"), "danger"));
+    }
+    Ok(out)
+}
+
+fn cups(c: &Client) -> R<Vec<B>> {
+    let d = get(c, "/api/cups?")?;
+    let list = arr(&d, "cups");
+    let mut out = vec![B::heading(tv("{n} cups", &[("n", &n(&d, "total").to_string())])).sub(t("Bracket tournaments made by players."))];
+    if list.is_empty() { out.push(B::empty(t("No cups right now. Create one on the web."))); }
+    for x in list {
+        let players = n(&x, "players").max(arr(&x, "players").len() as i64).max(arr(&x, "entrants").len() as i64);
+        let mut it = B::item(s(&x, "id"), s(&x, "title")).sub(format!("{} · Bo{} · {} · {}", s(&x, "game"), n(&x, "bo"), s(&x, "region"), date(n(&x, "start").max(n(&x, "at"))))).icon("trophy", "#d97706", "#dc2626")
+            .tag(format!("{}/{}", players, n(&x, "size")), "#d97706").progress(players as f64 / n(&x, "size").max(1) as f64);
+        it = if b(&x, "joined") { it.tag(t("Joined"), "#22c55e") } else { it.act("join", t("Join"), "primary") };
+        out.push(it.act("bracket", t("Bracket"), ""));
+    }
+    out.push(B::new("actions", "").act("create", t("Create a cup on the web"), ""));
+    Ok(out)
+}
+
+fn profile(c: &Client) -> R<Vec<B>> {
+    let me = get(c, "/api/me")?;
+    let name = s(&me["user"], "username");
+    let d = get(c, &format!("/api/users/by-name/{}", nebulix_core::api::enc(&name)))?;
+    let u = &d["user"];
+    let p = get(c, "/api/progress")?;
+    let mut out = vec![
+        B::item("", or(s(u, "displayName"), &name)).icon("user", "#6366f1", "#ec4899").sub(format!("@{} · {}", name, t(&cap(&s(u, "role"))))).body(s(u, "bio"))
+            .meta(tv("Joined {d}", &[("d", &date(n(u, "created")).split(' ').next().unwrap_or("").to_string())])),
+        stats(&[(t("Level"), n(&p["level"], "level").to_string()), (t("Coins"), thousands(n(&me["user"], "coins"))), (t("Gems"), thousands(n(&me["user"], "gems"))), (t("Achievements"), arr(&p, "achievements").len().to_string())]),
+    ];
+    let badges = arr(u, "badges").iter().filter_map(Value::as_str).map(|x| t(&cap(x))).collect::<Vec<_>>();
+    if !badges.is_empty() { out.push(B::text(t("Badges"), badges.join(" · "))); }
+    out.push(B::new("actions", "").act("edit", t("Edit profile on the web"), ""));
+    Ok(out)
+}
+
+fn nova(c: &Client) -> R<Vec<B>> {
+    let id = st_get("nova:chat");
+    let st = get(c, "/api/ai/status").unwrap_or(Value::Null);
+    let mut out = vec![];
+    if !st.is_null() { out.push(B::new("actions", "").act("new", t("New chat"), "")); }
+    let msgs = if id.is_empty() { vec![] } else { get(c, &format!("/api/ai/chats/{id}")).map(|v| arr(&v["chat"], "msgs")).unwrap_or_default() };
+    if msgs.is_empty() { out.push(B::text(t("Hi, I'm Nova"), t("Ask me anything: homework, code, ideas, translations… Your chats are saved in your account and also show on the web."))); }
+    for m in &msgs {
+        let me = s(m, "role") == "user";
+        out.push(B::item("", if me { t("You") } else { or(format!("Nova{}", if s(m, "model").is_empty() { String::new() } else { format!(" · {}", s(m, "model")) }), "Nova") }).body(plain_md(&s(m, "content")))
+            .icon(if me { "user" } else { "spark" }, if me { "#334155" } else { "#7c3aed" }, if me { "#475569" } else { "#db2777" }));
+    }
+    out.push(B::new("form", "nv").field("text", t("Message Nova"), "multiline").act("send", t("Send"), "primary"));
+    if let Ok(v) = get(c, "/api/ai/chats") {
+        let chats = arr(&v, "chats");
+        if !chats.is_empty() {
+            out.push(B::heading(t("Your chats")));
+            for ch in chats.iter().take(40) {
+                let cid = s(ch, "id");
+                let mut it = B::item(cid.clone(), or(s(ch, "title"), &t("New chat"))).meta(when(n(ch, "updated"))).icon("chat", "#7c3aed", "#db2777");
+                it = if cid == id { it.tag(t("Open"), "#7c3aed") } else { it.act("openchat", t("Open"), "") };
+                out.push(it.act("delete", t("Delete"), "danger"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Markdown from Nova as readable plain text: no **bold**, `code` marks, # headings or ``` fences.
+fn plain_md(x: &str) -> String {
+    x.lines().filter(|l| !l.trim_start().starts_with("```")).map(|l| {
+        let l = l.trim_start_matches('#').trim_start_matches(|c| c == ' ' && l.starts_with('#'));
+        let l = if let Some(r) = l.strip_prefix("- ").or_else(|| l.strip_prefix("* ")) { format!("• {r}") } else { l.to_string() };
+        l.replace("**", "").replace("__", "").replace('`', "")
+    }).collect::<Vec<_>>().join("\n")
+}
+
 /// Buttons that continue on the website (playing a game, the clan admin…).
 pub fn web_route_for_action(route: &str, act: &str) -> Option<String> {
     match (route, act) {
@@ -802,6 +1109,9 @@ pub fn web_route_for_action(route: &str, act: &str) -> Option<String> {
         ("life", "homes") => Some("life".into()),
         ("clans", "manage") => Some("clans".into()),
         ("recruit", "newpost") => Some("recruit".into()),
+        ("vault", "play") => Some("vault".into()),
+        ("cups", "bracket") | ("cups", "create") => Some("cups".into()),
+        ("profile", "edit") => Some("settings".into()),
         _ => None,
     }
 }

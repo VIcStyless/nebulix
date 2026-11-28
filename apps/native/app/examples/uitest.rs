@@ -248,7 +248,7 @@ fn main() {
         shot2(&w, &dir, "14-phone-apps", 390, 844);
 
         // ---- native ports of website sections ----
-        let ports = ["season", "progress", "word", "notes", "calendar", "events", "forum", "echo", "leagues", "ranked", "live", "work", "perks", "life", "tournaments", "clans", "squads", "links", "shop", "recruit"];
+        let ports = ["season", "progress", "word", "notes", "calendar", "events", "forum", "echo", "leagues", "ranked", "live", "work", "perks", "life", "tournaments", "clans", "squads", "links", "shop", "recruit", "invest", "discover", "boss", "market", "vault", "library", "downloads", "matches", "cups", "profile", "nova"];
         let loaded = |w: &Weak<AppWindow>| { wait(w, 20, |u| { let s = u.global::<Sec>(); !s.get_loading() && (s.get_blocks().row_count() > 0 || u.global::<Api>().get_error() != "") }) };
         let act = |w: &Weak<AppWindow>, block: &str, field: Option<(&str, &str)>, a: &str| {
             let (b, a) = (block.to_string(), a.to_string());
@@ -274,6 +274,10 @@ fn main() {
                 "echo" => { act(&w, "ep", Some(("text", "Echo nativo")), "post"); ok(has(&w, "Echo nativo"), "echo: post"); }
                 "squads" => { ui(&w, |u| u.global::<Sec>().invoke_field("sq".into(), "size".into(), "3".into())); act(&w, "sq", Some(("title", "Squad nativo")), "create"); ok(has(&w, "Squad nativo"), "squads: create"); }
                 "shop" => { act(&w, "tab:tab", None, "locker"); ok(ui(&w, |u| u.global::<Sec>().get_blocks().row_count() > 1), "shop: locker tab"); shot2(&w, &dir, "23-locker", 1180, 760); }
+                "library" => { act(&w, "lg", Some(("name", "Minecraft")), "add"); ok(has(&w, "Minecraft"), "library: add a game"); }
+                "matches" => { ui(&w, |u| u.global::<Sec>().invoke_field("mt".into(), "kills".into(), "7".into())); act(&w, "mt", Some(("game", "fortnite")), "add"); ok(has(&w, "7 / 0 / 0"), "matches: log a match"); shot2(&w, &dir, "25-matches", 1180, 760); }
+                "invest" => { shot2(&w, &dir, "26-invest", 1180, 760); }
+                "nova" => { act(&w, "nv", Some(("text", "Hola Nova, ¿cuánto es 2+2?")), "send"); let e = ui(&w, |u| u.global::<Api>().get_error().to_string()); ok(has(&w, "2+2") && ui(&w, |u| u.global::<Sec>().get_blocks().iter().any(|b| b.title.starts_with("Nova") && !b.body.is_empty())), &format!("nova: question and answer, saved chat {e}")); shot2(&w, &dir, "27-nova", 1180, 760); }
                 _ => {}
             }
         }
