@@ -10,7 +10,7 @@ import { h, mount, fmt, ls } from '../util.js';
 import { t, getLang } from '../i18n.js';
 import { api, ws } from '../api.js';
 import { S, bus } from '../state.js';
-import { icon } from '../icons.js';
+import { icon } from '../icons.js'; import { createPad, touchFirst } from '../touchpad.js';
 import { toast, loading } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { load3d } from '../avatar3d.js';
@@ -258,7 +258,7 @@ async function play(root, ctx, game, opts = {}) {
   onWs('ar_core', (m) => { if (m.core) { core = m.core; until = m.core.boom; carrier = null; banner(t('Core planted'), t('Site {s}', { s: m.core.site }), '#f87171'); snd('spin'); } if (m.carrier) { carrier = m.carrier; coreDrop = null; } if (m.drop) { coreDrop = m.drop; carrier = null; } if (m.defused) { core = null; defuseBy = null; } if (m.boom) { coreBoom(m.boom); core = null; } });
   onWs('ar_defuse', (m) => { defuseBy = m.id; });
   onWs('ar_end', (m) => { ended = m; showEnd(m); });
-  onWs('ar_ship', (m) => { shipInfo = m.ship; storm = m.storm; phase = 'ship'; me.inShip = true; me.alive = true; dead = false; me.inv = []; me.slot = 0; me.pickaxe = true; me.mats = 100; me.heals = { med: 0, sh: 0 }; for (const x of m.ents) addEnt(x); banner(t('Jump from the ship'), t('Press Space when you want to drop'), '#c4b5fd'); });
+  onWs('ar_ship', (m) => { shipInfo = m.ship; storm = m.storm; phase = 'ship'; me.inShip = true; me.alive = true; dead = false; me.inv = []; me.slot = 0; me.pickaxe = true; me.mats = 100; me.heals = { med: 0, sh: 0 }; for (const x of m.ents) addEnt(x); banner(t('Jump from the ship'), touchFirst() ? t('Tap the jump button when you want to drop') : t('Press Space when you want to drop'), '#c4b5fd'); });
   onWs('ar_jumped', (m) => { if (m.id === myId) { me.inShip = false; me.falling = true; me.y = 88; const p = shipPos(); me.x = p.x; me.z = p.z; me.vy = 0; snd('click'); } });
   onWs('ar_storm', (m) => { storm = m.storm; if (m.storm.shrinking) banner(t('The storm is closing in'), '', '#c4b5fd'); });
   onWs('ar_chest', (m) => openChestMesh(m.i));
@@ -303,7 +303,7 @@ async function play(root, ctx, game, opts = {}) {
   function banner(title, sub, color) { const b = h('div.ar-banner', { style: { '--bc': color } }, h('b', title), sub ? h('span', sub) : null); center.append(b); setTimeout(() => b.remove(), 2600); }
   let dirT = 0; function showDir(e) { const ang = Math.atan2(e.obj.position.x - me.x, e.obj.position.z - me.z) - (me.yaw + Math.PI); const el = h('div.ar-dir', { style: { transform: `rotate(${-ang}rad)` } }); box.append(el); clearTimeout(dirT); setTimeout(() => el.remove(), 900); }
   // ---------- input ----------
-  const keys = new Set(); let mouseDown = false; let aim = false; const cv = renderer.domElement; const locked = () => document.pointerLockElement === cv;
+  const keys = new Set(); let mouseDown = false; let aim = false; const cv = renderer.domElement; const touchLock = touchFirst(); const tWrap = touchLock ? box.closest('.ar-wrap') : null; if (tWrap) { tWrap.classList.add('ar-touch'); tWrap.dataset.rotate = t('Turn your phone sideways to play'); document.body.appendChild(tWrap); } const locked = () => touchLock || document.pointerLockElement === cv; // 16.11: on a phone the match covers the whole screen (moved out of the view, whose transforms would trap a fixed layer) and the on-screen controls stand in for the locked mouse
   cv.addEventListener('click', () => { if (!locked() && !ended) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {} } });
   cv.addEventListener('mousedown', (e) => { if (!locked()) return; if (e.button === 0) { mouseDown = true; if (me.buildMode) placeBuild(); else tryShoot(); } if (e.button === 2) { aim = true; if (curW() && SH.WEAPONS[curW()].scope) me.scoped = true; } });
   const onUp = (e) => { if (e.button === 0) mouseDown = false; if (e.button === 2) { aim = false; me.scoped = false; } }; document.addEventListener('mouseup', onUp);
@@ -342,6 +342,54 @@ async function play(root, ctx, game, opts = {}) {
   };
   const onKeyUp2 = (e) => { if (e.key === 'Tab') showBoard(false); };
   document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKey); document.addEventListener('keyup', onKeyUp2);
+  // ---------- 16.11: touch controls (phones, tablets) and gamepads ----------
+  // joystick = WASD (pushed to the edge = sprint, except in Ops where Shift means walk), right half = look, buttons
+  // go through the same key handler as the keyboard so every mode keeps its rules
+  const tapKey = (key, down) => onKey({ type: down ? 'keydown' : 'keyup', key, repeat: false, preventDefault() {}, stopPropagation() {} });
+  let padRun = false;
+  const pad = createPad(box, {
+    stick: true, look: true, gpLook: 16,
+    onFirstTouch: () => { const w = tWrap || box; if (document.fullscreenEnabled && !document.fullscreenElement && w.requestFullscreen) w.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); },
+    onStick: (x, y, m) => {
+      for (const k of ['w', 'a', 's', 'd']) keys.delete(k);
+      if (y < -0.38) keys.add('w'); if (y > 0.38) keys.add('s'); if (x < -0.38) keys.add('a'); if (x > 0.38) keys.add('d');
+      const run = !fp && m > 0.9; if (run !== padRun) { padRun = run; if (run) keys.add('shift'); else keys.delete('shift'); }
+    },
+    onLook: (dx, dy) => { if (cfgOpen || buyOpen) return; const k = sens() * 2.4; me.yaw -= dx * k; me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - dy * k * (cfg.invert ? -1 : 1))); },
+    buttons: [
+      { id: 'fire', title: 'Fire', icon: 'target', size: 78, pos: [22, 92], main: true, look: true, gp: [7, 5] },
+      { id: 'jump', title: 'Jump', icon: 'up', size: 58, pos: [116, 28], gp: 0 },
+      { id: 'aim', title: 'Aim', icon: 'zoomin', size: 50, pos: [114, 158], toggle: true, gp: 6 },
+      { id: 'reload', title: 'Reload weapon', icon: 'refresh', size: 46, pos: [28, 196], gp: 2 },
+      { id: 'crouch', title: 'Crouch', icon: 'down', size: 46, pos: [198, 28], toggle: true, gp: 1 },
+      { id: 'swap', title: 'Switch weapon', icon: 'layers', size: 46, pos: [190, 104], gp: 3 },
+      canBuild ? { id: 'build', title: 'Build mode', icon: 'box3d', size: 46, pos: [198, 180], toggle: true, gp: 4 } : null,
+      { id: 'use', title: 'Use', label: 'E', size: 44, pos: canBuild ? [112, 232] : [198, 180], gp: canBuild ? 10 : 4 },
+      royale ? { id: 'heal', title: 'Heal', icon: 'heart', size: 42, pos: [36, 262] } : null,
+      ops ? { id: 'buy', title: 'Buy menu', icon: 'bag', size: 42, pos: [112, 232], gp: 8 } : null,
+      { id: 'board', title: 'Scoreboard', icon: 'list', size: 38, top: true, left: true, pos: [12, 54], gp: ops ? 11 : 8 },
+      { id: 'menu', title: 'Settings', icon: 'gear', size: 38, top: true, left: true, pos: [58, 54], gp: 9 },
+    ],
+    onButton: (id, down) => {
+      if (id === 'fire') { if (!down) { mouseDown = false; return; } if (dead && tp && !ended) { specNext(1); return; } mouseDown = true; if (me.buildMode) placeBuild(); else tryShoot(); }
+      else if (id === 'jump') tapKey(' ', down);
+      else if (id === 'aim') { aim = down; me.scoped = down && !!(curW() && SH.WEAPONS[curW()].scope); }
+      else if (id === 'crouch') tapKey('c', down);
+      else if (id === 'use') tapKey('e', down);
+      else if (id === 'board') showBoard(down);
+      else if (!down) return;
+      else if (id === 'reload') { tapKey('r', true); tapKey('r', false); } // in build mode R rotates the piece
+      else if (id === 'swap') {
+        if (me.buildMode) { const i = PIECES.findIndex((x) => x[0] === me.piece); me.piece = PIECES[(i + 1) % PIECES.length][0]; paintHud(); } // build mode: next piece
+        else if (canBuild) onWheel({ deltaY: 1 });
+        else if (me.inv.length > 1) { const k = String(((me.slot || 0) + 1) % me.inv.length + 1); tapKey(k, true); tapKey(k, false); }
+      }
+      else if (id === 'build') { tapKey(cfg.keys.build, true); tapKey(cfg.keys.build, false); }
+      else if (id === 'heal') { const k = me.heals && me.heals.med > 0 ? 'h' : 'j'; tapKey(k, true); tapKey(k, false); }
+      else if (id === 'buy') toggleBuy();
+      else if (id === 'menu') openCfg();
+    },
+  });
   // ---------- buy menu (ops) ----------
   const buyEl = h('div.ar-buy.hide'); box.append(buyEl);
   function toggleBuy(force) { buyOpen = force === undefined ? !buyOpen : force; if (buyOpen && !(phase === 'buy' || (phase === 'live' && Date.now() < until - 90000))) { buyOpen = false; toast(t('You can only buy at the start of the round.'), 'info', 1500); } buyEl.classList.toggle('hide', !buyOpen); if (buyOpen) { if (locked()) document.exitPointerLock(); paintBuy(); } }
@@ -532,6 +580,7 @@ async function play(root, ctx, game, opts = {}) {
   let last = performance.now(); let raf = 0; let live = true; let sendT = 0; let hudT = 0; let miniT = 0;
   function frame() {
     if (!live) return; raf = requestAnimationFrame(frame); const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; const ts = now / 1000;
+    if (pad.touch) { pad.suspend(cfgOpen || buyOpen || overlay.classList.contains('show')); pad.set('aim', aim); pad.set('crouch', keys.has('c')); if (canBuild) pad.set('build', !!me.buildMode); }
     if (!myId || (royale && !rmap)) { renderer.render(scene, cam); return; } // wait for the server's hello (map, team, position)
     me.cd = Math.max(0, me.cd - dt); me.recoil = Math.max(0, me.recoil - dt * 0.25);
     if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { const w = curW(); if (w) me.ammo[w] = SH.WEAPONS[w].mag; paintHud(); } }
@@ -617,11 +666,11 @@ async function play(root, ctx, game, opts = {}) {
     if (now - miniT > 100) { miniT = now; paintMini(); }
     paintCompass(); fpsN++; if (now - fpsT > 500) { fpsEl.textContent = cfg.fps ? Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS' : ''; fpsN = 0; fpsT = now; }
     // hints
-    const hint = ops ? (carrier === myId && !core && Object.values(map.sites).some((s) => Math.hypot(me.x - s.x, me.z - s.z) < s.r) ? t('Hold E to plant the core') : myTeam === 'def' && core && Math.hypot(me.x - core.x, me.z - core.z) < 1.8 ? t('Hold E to defuse') : '') : me.inShip ? t('Press Space to jump') : rmap && rmap.chests.some((c, i) => !chestsOpen.has(i) && Math.hypot(c.x - me.x, c.z - me.z) < 2.6) ? t('Press E to open the chest') : royale && [...drops.values()].some((d) => Math.hypot(d.x - me.x, d.z - me.z) < 2.6) ? t('Press E to pick up the loot') : '';
+    const hint = ops ? (carrier === myId && !core && Object.values(map.sites).some((s) => Math.hypot(me.x - s.x, me.z - s.z) < s.r) ? t('Hold E to plant the core') : myTeam === 'def' && core && Math.hypot(me.x - core.x, me.z - core.z) < 1.8 ? t('Hold E to defuse') : '') : me.inShip ? (touchFirst() ? t('Tap the jump button to drop') : t('Press Space to jump')) : rmap && rmap.chests.some((c, i) => !chestsOpen.has(i) && Math.hypot(c.x - me.x, c.z - me.z) < 2.6) ? t('Press E to open the chest') : royale && [...drops.values()].some((d) => Math.hypot(d.x - me.x, d.z - me.z) < 2.6) ? t('Press E to pick up the loot') : '';
     box.dataset.hint = hint;
     { const n3 = performance.now(); fx3.update(Math.min(0.05, (n3 - fx3t) / 1000)); fx3t = n3; fx3.shake(cam); }
     if (pipe) pipe.render(); else renderer.render(scene, cam);
   }
   frame();
-  return () => { live = false; fx3.dispose(); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', resize); document.removeEventListener('fullscreenchange', resize); if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); ws.send({ t: 'ar_leave' }); if (locked()) document.exitPointerLock(); offs.forEach((f) => f()); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); document.removeEventListener('keyup', onKeyUp2); document.removeEventListener('mouseup', onUp); document.removeEventListener('mousemove', onMove); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} };
+  return () => { live = false; fx3.dispose(); cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', resize); document.removeEventListener('fullscreenchange', resize); if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); ws.send({ t: 'ar_leave' }); if (locked()) document.exitPointerLock(); offs.forEach((f) => f()); pad.destroy(); if (tWrap) { if (document.fullscreenElement === tWrap) document.exitFullscreen().catch(() => {}); tWrap.remove(); } document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); document.removeEventListener('keyup', onKeyUp2); document.removeEventListener('mouseup', onUp); document.removeEventListener('mousemove', onMove); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} };
 }

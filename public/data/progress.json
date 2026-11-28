@@ -1,0 +1,730 @@
+{
+  "achievements": [
+    {
+      "id": "first_steps",
+      "icon": "✅",
+      "name": "First Steps",
+      "desc": "Verify your email and join the community.",
+      "rarity": "common",
+      "coins": 0,
+      "kind": "flag",
+      "key": "verified"
+    },
+    {
+      "id": "hello_world",
+      "icon": "👋",
+      "name": "Hello World",
+      "desc": "Send your first message in a community server.",
+      "rarity": "common",
+      "coins": 10,
+      "kind": "count",
+      "key": "msgs",
+      "goal": 1
+    },
+    {
+      "id": "chatterbox",
+      "icon": "💬",
+      "name": "Chatterbox",
+      "desc": "Send 100 messages.",
+      "rarity": "rare",
+      "coins": 50,
+      "kind": "count",
+      "key": "msgs",
+      "goal": 100
+    },
+    {
+      "id": "voice_of_nebula",
+      "icon": "📣",
+      "name": "Voice of the Nebula",
+      "desc": "Send 1,000 messages.",
+      "rarity": "epic",
+      "coins": 200,
+      "kind": "count",
+      "key": "msgs",
+      "goal": 1000
+    },
+    {
+      "id": "reactor",
+      "icon": "🔥",
+      "name": "Reactor",
+      "desc": "React to 50 messages.",
+      "rarity": "common",
+      "coins": 20,
+      "kind": "count",
+      "key": "reacts",
+      "goal": 50
+    },
+    {
+      "id": "socialite",
+      "icon": "🤝",
+      "name": "Socialite",
+      "desc": "Make 5 friends.",
+      "rarity": "rare",
+      "coins": 40,
+      "kind": "count",
+      "key": "friends",
+      "goal": 5
+    },
+    {
+      "id": "squad_goals",
+      "icon": "🫂",
+      "name": "Squad Goals",
+      "desc": "Make 20 friends.",
+      "rarity": "epic",
+      "coins": 150,
+      "kind": "count",
+      "key": "friends",
+      "goal": 20
+    },
+    {
+      "id": "whisperer",
+      "icon": "🔐",
+      "name": "Whisperer",
+      "desc": "Send 50 encrypted DMs.",
+      "rarity": "rare",
+      "coins": 40,
+      "kind": "count",
+      "key": "dms",
+      "goal": 50
+    },
+    {
+      "id": "streak_7",
+      "icon": "📅",
+      "name": "Dedicated",
+      "desc": "Reach a 7-day daily streak.",
+      "rarity": "rare",
+      "coins": 60,
+      "kind": "best",
+      "key": "streak",
+      "goal": 7
+    },
+    {
+      "id": "streak_30",
+      "icon": "🗓️",
+      "name": "Unstoppable",
+      "desc": "Reach a 30-day daily streak.",
+      "rarity": "legendary",
+      "coins": 400,
+      "kind": "best",
+      "key": "streak",
+      "goal": 30
+    },
+    {
+      "id": "high_roller",
+      "icon": "💎",
+      "name": "High Roller",
+      "desc": "Place a single casino bet of 1,000 coins or more.",
+      "rarity": "epic",
+      "coins": 100,
+      "kind": "best",
+      "key": "bet",
+      "goal": 1000
+    },
+    {
+      "id": "lucky_strike",
+      "icon": "🍀",
+      "name": "Lucky Strike",
+      "desc": "Win a casino game at 10× or more.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "mult",
+      "goal": 10
+    },
+    {
+      "id": "casino_regular",
+      "icon": "🎰",
+      "name": "Casino Regular",
+      "desc": "Play 100 casino games.",
+      "rarity": "rare",
+      "coins": 50,
+      "kind": "count",
+      "key": "bets",
+      "goal": 100
+    },
+    {
+      "id": "collector",
+      "icon": "🛍️",
+      "name": "Collector",
+      "desc": "Buy 10 cosmetics in the Market.",
+      "rarity": "rare",
+      "coins": 80,
+      "kind": "count",
+      "key": "buys",
+      "goal": 10
+    },
+    {
+      "id": "creator",
+      "icon": "🎨",
+      "name": "Creator",
+      "desc": "Publish a theme to the community gallery.",
+      "rarity": "rare",
+      "coins": 50,
+      "kind": "count",
+      "key": "themesPub",
+      "goal": 1
+    },
+    {
+      "id": "trendsetter",
+      "icon": "🌟",
+      "name": "Trendsetter",
+      "desc": "Have your themes installed 25 times.",
+      "rarity": "legendary",
+      "coins": 300,
+      "kind": "count",
+      "key": "installsRecv",
+      "goal": 25
+    },
+    {
+      "id": "arcade_rookie",
+      "icon": "🕹️",
+      "name": "Arcade Rookie",
+      "desc": "Finish 10 arcade games.",
+      "rarity": "common",
+      "coins": 30,
+      "kind": "count",
+      "key": "arcadeRuns",
+      "goal": 10
+    },
+    {
+      "id": "snake_charmer",
+      "icon": "🐍",
+      "name": "Snake Charmer",
+      "desc": "Score 40 or more in Nebula Snake.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_snake",
+      "goal": 40
+    },
+    {
+      "id": "tile_wizard",
+      "icon": "🔢",
+      "name": "Tile Wizard",
+      "desc": "Score 10,000 or more in 2048.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_2048",
+      "goal": 10000
+    },
+    {
+      "id": "sharpshooter",
+      "icon": "🎯",
+      "name": "Sharpshooter",
+      "desc": "Hit 45 targets in one Aim Trainer round.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_aim",
+      "goal": 45
+    },
+    {
+      "id": "keyboard_warrior",
+      "icon": "⌨️",
+      "name": "Keyboard Warrior",
+      "desc": "Type at 80 words per minute or faster.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_typing",
+      "goal": 80
+    },
+    {
+      "id": "duelist",
+      "icon": "⚔️",
+      "name": "Duelist",
+      "desc": "Win your first duel.",
+      "rarity": "common",
+      "coins": 25,
+      "kind": "count",
+      "key": "duelWins",
+      "goal": 1
+    },
+    {
+      "id": "champion",
+      "icon": "🏆",
+      "name": "Champion",
+      "desc": "Win 25 duels.",
+      "rarity": "legendary",
+      "coins": 300,
+      "kind": "count",
+      "key": "duelWins",
+      "goal": 25
+    },
+    {
+      "id": "penguin",
+      "icon": "🐧",
+      "name": "Penguin Explorer",
+      "desc": "Try 5 Linux systems in the Linux Lab.",
+      "rarity": "rare",
+      "coins": 50,
+      "kind": "count",
+      "key": "distros",
+      "goal": 5
+    },
+    {
+      "id": "benchmarker",
+      "icon": "⚡",
+      "name": "Benchmarker",
+      "desc": "Run 6 benchmarks in the Nerd Lab.",
+      "rarity": "common",
+      "coins": 30,
+      "kind": "count",
+      "key": "benches",
+      "goal": 6
+    },
+    {
+      "id": "music_lover",
+      "icon": "🎧",
+      "name": "Music Lover",
+      "desc": "Listen to 25 tracks in Pulse.",
+      "rarity": "rare",
+      "coins": 50,
+      "kind": "count",
+      "key": "tracks",
+      "goal": 25
+    },
+    {
+      "id": "dj",
+      "icon": "🎚️",
+      "name": "Behind the Decks",
+      "desc": "Record a mix in DJ mode.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "count",
+      "key": "mixes",
+      "goal": 1
+    },
+    {
+      "id": "os_explorer",
+      "icon": "🖥️",
+      "name": "Desktop Explorer",
+      "desc": "Use Nebulix in OS mode.",
+      "rarity": "common",
+      "coins": 20,
+      "kind": "count",
+      "key": "osSessions",
+      "goal": 1
+    },
+    {
+      "id": "web_surfer",
+      "icon": "🌐",
+      "name": "Web Surfer",
+      "desc": "Visit 25 sites through the Nebulix browser.",
+      "rarity": "rare",
+      "coins": 40,
+      "kind": "count",
+      "key": "sites",
+      "goal": 25
+    },
+    {
+      "id": "nova_friend",
+      "icon": "✨",
+      "name": "Nova's Friend",
+      "desc": "Chat with Nova 20 times.",
+      "rarity": "common",
+      "coins": 25,
+      "kind": "count",
+      "key": "novaMsgs",
+      "goal": 20
+    },
+    {
+      "id": "lvl_5",
+      "icon": "🥉",
+      "name": "Rising Star",
+      "desc": "Reach level 5.",
+      "rarity": "common",
+      "coins": 50,
+      "kind": "level",
+      "goal": 5
+    },
+    {
+      "id": "lvl_10",
+      "icon": "🥈",
+      "name": "Veteran",
+      "desc": "Reach level 10.",
+      "rarity": "rare",
+      "coins": 120,
+      "kind": "level",
+      "goal": 10
+    },
+    {
+      "id": "lvl_25",
+      "icon": "🥇",
+      "name": "Elite",
+      "desc": "Reach level 25.",
+      "rarity": "epic",
+      "coins": 400,
+      "kind": "level",
+      "goal": 25
+    },
+    {
+      "id": "lvl_50",
+      "icon": "👑",
+      "name": "Legend of the Nebula",
+      "desc": "Reach level 50.",
+      "rarity": "legendary",
+      "coins": 1500,
+      "kind": "level",
+      "goal": 50
+    },
+    {
+      "id": "supporter",
+      "icon": "💜",
+      "name": "Supporter",
+      "desc": "Become a PRO member.",
+      "rarity": "epic",
+      "coins": 100,
+      "kind": "flag",
+      "key": "pro"
+    },
+    {
+      "id": "first_shift",
+      "icon": "💼",
+      "name": "Clocked In",
+      "desc": "Work your first shift.",
+      "rarity": "common",
+      "coins": 20,
+      "kind": "count",
+      "key": "shifts",
+      "goal": 1
+    },
+    {
+      "id": "workaholic",
+      "icon": "🏢",
+      "name": "Workaholic",
+      "desc": "Work 100 shifts.",
+      "rarity": "epic",
+      "coins": 250,
+      "kind": "count",
+      "key": "shifts",
+      "goal": 100
+    },
+    {
+      "id": "first_trade",
+      "icon": "📈",
+      "name": "Market Debut",
+      "desc": "Make your first stock trade.",
+      "rarity": "common",
+      "coins": 20,
+      "kind": "count",
+      "key": "trades",
+      "goal": 1
+    },
+    {
+      "id": "wolf",
+      "icon": "🐺",
+      "name": "Trading Floor",
+      "desc": "Make 50 stock trades.",
+      "rarity": "rare",
+      "coins": 120,
+      "kind": "count",
+      "key": "trades",
+      "goal": 50
+    },
+    {
+      "id": "treasure_hunter",
+      "icon": "🗝️",
+      "name": "Treasure Hunter",
+      "desc": "Open 10 chests.",
+      "rarity": "rare",
+      "coins": 80,
+      "kind": "count",
+      "key": "chests",
+      "goal": 10
+    },
+    {
+      "id": "pet_parent",
+      "icon": "🐾",
+      "name": "Pet Parent",
+      "desc": "Care for your pets 25 times.",
+      "rarity": "rare",
+      "coins": 60,
+      "kind": "count",
+      "key": "petCare",
+      "goal": 25
+    },
+    {
+      "id": "block_master",
+      "icon": "🧱",
+      "name": "Block Master",
+      "desc": "Score 20,000 or more in Block Drop.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_blocks",
+      "goal": 20000
+    },
+    {
+      "id": "high_flyer",
+      "icon": "🪽",
+      "name": "High Flyer",
+      "desc": "Pass 25 gates in Nebula Flap.",
+      "rarity": "rare",
+      "coins": 80,
+      "kind": "best",
+      "key": "arcade_flap",
+      "goal": 25
+    },
+    {
+      "id": "defender",
+      "icon": "👾",
+      "name": "Star Defender",
+      "desc": "Score 5,000 in Star Defenders.",
+      "rarity": "epic",
+      "coins": 120,
+      "kind": "best",
+      "key": "arcade_defenders",
+      "goal": 5000
+    },
+    {
+      "id": "student",
+      "icon": "📚",
+      "name": "Student",
+      "desc": "Study 25 times in Nebulix Study (cards, notes, tests).",
+      "rarity": "common",
+      "coins": 50,
+      "kind": "count",
+      "key": "studyActs",
+      "goal": 25
+    },
+    {
+      "id": "scholar",
+      "icon": "🎓",
+      "name": "Scholar",
+      "desc": "Study 200 times in Nebulix Study.",
+      "rarity": "epic",
+      "coins": 300,
+      "kind": "count",
+      "key": "studyActs",
+      "goal": 200
+    },
+    {
+      "id": "alchemist",
+      "icon": "⚗️",
+      "name": "Alchemist",
+      "desc": "Discover 25 elements in Nebula Fusion.",
+      "rarity": "rare",
+      "coins": 100,
+      "kind": "count",
+      "key": "fusionFinds",
+      "goal": 25
+    },
+    {
+      "id": "grand_alchemist",
+      "icon": "🌌",
+      "name": "Grand Alchemist",
+      "desc": "Discover 200 elements in Nebula Fusion.",
+      "rarity": "legendary",
+      "coins": 500,
+      "kind": "count",
+      "key": "fusionFinds",
+      "goal": 200
+    },
+    {
+      "id": "first_dash",
+      "icon": "⚡",
+      "name": "First Dash",
+      "desc": "Complete a Nebula Dash level.",
+      "rarity": "common",
+      "coins": 30,
+      "kind": "count",
+      "key": "dashClears",
+      "goal": 1
+    },
+    {
+      "id": "rhythm_master",
+      "icon": "🎵",
+      "name": "Rhythm Master",
+      "desc": "Complete Nebula Dash levels 10 times.",
+      "rarity": "epic",
+      "coins": 250,
+      "kind": "count",
+      "key": "dashClears",
+      "goal": 10
+    }
+  ],
+  "quests": [
+    {
+      "id": "q_msgs",
+      "icon": "💬",
+      "name": "Send {n} messages in a community server",
+      "ev": "msg",
+      "goal": 10,
+      "coins": 30,
+      "xp": 40
+    },
+    {
+      "id": "q_react",
+      "icon": "🔥",
+      "name": "React to {n} messages",
+      "ev": "react",
+      "goal": 5,
+      "coins": 15,
+      "xp": 20
+    },
+    {
+      "id": "q_bets",
+      "icon": "🎲",
+      "name": "Play {n} casino games",
+      "ev": "bet",
+      "goal": 5,
+      "coins": 25,
+      "xp": 30
+    },
+    {
+      "id": "q_win",
+      "icon": "🍀",
+      "name": "Win {n} casino games",
+      "ev": "win",
+      "goal": 2,
+      "coins": 25,
+      "xp": 30
+    },
+    {
+      "id": "q_arcade",
+      "icon": "🕹️",
+      "name": "Finish {n} arcade games",
+      "ev": "arcade",
+      "goal": 3,
+      "coins": 30,
+      "xp": 40
+    },
+    {
+      "id": "q_duel",
+      "icon": "⚔️",
+      "name": "Play {n} duel against a friend",
+      "ev": "duel",
+      "goal": 1,
+      "coins": 40,
+      "xp": 50
+    },
+    {
+      "id": "q_dm",
+      "icon": "🔐",
+      "name": "Send {n} direct messages",
+      "ev": "dm",
+      "goal": 5,
+      "coins": 20,
+      "xp": 25
+    },
+    {
+      "id": "q_tracks",
+      "icon": "🎧",
+      "name": "Listen to {n} tracks in Pulse",
+      "ev": "track",
+      "goal": 3,
+      "coins": 20,
+      "xp": 25
+    },
+    {
+      "id": "q_browse",
+      "icon": "🌐",
+      "name": "Visit {n} sites in the browser",
+      "ev": "browse",
+      "goal": 3,
+      "coins": 20,
+      "xp": 25
+    },
+    {
+      "id": "q_distro",
+      "icon": "🐧",
+      "name": "Try {n} Linux system in the Linux Lab",
+      "ev": "distro",
+      "goal": 1,
+      "coins": 20,
+      "xp": 25
+    },
+    {
+      "id": "q_theme",
+      "icon": "🎨",
+      "name": "Install {n} community theme",
+      "ev": "theme_use",
+      "goal": 1,
+      "coins": 20,
+      "xp": 25
+    },
+    {
+      "id": "q_nova",
+      "icon": "✨",
+      "name": "Ask Nova {n} questions",
+      "ev": "nova",
+      "goal": 3,
+      "coins": 15,
+      "xp": 20
+    },
+    {
+      "id": "q_bench",
+      "icon": "⚡",
+      "name": "Run {n} benchmarks in the Nerd Lab",
+      "ev": "bench",
+      "goal": 2,
+      "coins": 15,
+      "xp": 20
+    },
+    {
+      "id": "q_work",
+      "icon": "💼",
+      "name": "Work {n} shifts",
+      "ev": "work",
+      "goal": 2,
+      "coins": 40,
+      "xp": 40
+    },
+    {
+      "id": "q_trade",
+      "icon": "📈",
+      "name": "Make {n} stock trades",
+      "ev": "trade",
+      "goal": 3,
+      "coins": 30,
+      "xp": 30
+    },
+    {
+      "id": "q_pet",
+      "icon": "🐾",
+      "name": "Feed or play with your pet {n} times",
+      "ev": "pet",
+      "goal": 3,
+      "coins": 25,
+      "xp": 25
+    },
+    {
+      "id": "q_chest",
+      "icon": "🎁",
+      "name": "Open {n} chest",
+      "ev": "chest",
+      "goal": 1,
+      "coins": 40,
+      "xp": 30
+    },
+    {
+      "id": "q_study",
+      "icon": "📚",
+      "name": "Study {n} times (cards, notes or tests)",
+      "ev": "study",
+      "goal": 5,
+      "coins": 30,
+      "xp": 40
+    },
+    {
+      "id": "q_fusion",
+      "icon": "⚗️",
+      "name": "Discover {n} new elements in Nebula Fusion",
+      "ev": "fusion",
+      "goal": 3,
+      "coins": 30,
+      "xp": 40
+    },
+    {
+      "id": "q_dash",
+      "icon": "⚡",
+      "name": "Complete {n} Nebula Dash level",
+      "ev": "dash",
+      "goal": 1,
+      "coins": 40,
+      "xp": 50
+    }
+  ]
+}

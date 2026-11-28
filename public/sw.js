@@ -10,7 +10,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url); if (url.origin !== self.location.origin || SKIP.test(url.pathname)) return;
   const nav = req.mode === 'navigate';
   e.respondWith(fetch(req).then((res) => {
-    if (res.ok && res.type === 'basic' && /^\/(js|css|assets|fonts)\//.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
+    // 16.11: keep the offline copy, but write it only when the file changed (same ETag = same bytes): every visit used to
+    // rewrite every module into the cache
+    if (res.ok && res.type === 'basic' && /^\/(js|css|assets|fonts)\//.test(url.pathname)) {
+      const copy = res.clone(); const tag = res.headers.get('etag');
+      caches.open(CACHE).then(async (c) => { if (tag) { const old = await c.match(req); if (old && old.headers.get('etag') === tag) return; } await c.put(req, copy); }).catch(() => {});
+    }
     return res;
   }).catch(async () => (nav ? caches.match('/offline.html') : (await caches.match(req)) || Response.error())));
 });

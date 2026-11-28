@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-app"
-version = "17.0.0"
+version = "17.1.0"
 dependencies = [
  "chrono",
  "log",
@@ -3337,7 +3337,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-core"
-version = "17.0.0"
+version = "17.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-local"
-version = "17.0.0"
+version = "17.1.0"
 dependencies = [
  "log",
  "nebulix-core",

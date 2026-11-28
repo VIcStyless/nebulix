@@ -79,6 +79,7 @@ export default {
       const stage = h('div.arc-stage'); const hud = h('div.arc-hud');
       mount(body, h('div.col', h('div.row', h('button.btn.ghost', { onClick: () => { stopGame(); paint(); } }, icon('back', 16), t('Arcade')), h('h3', { style: 'margin:0;display:flex;align-items:center;gap:8px' }, icon(e, 20), t(name)), h('div.grow'), hud), stage));
       setAct(t('Playing {g}', { g: t(name) }));
+      if (matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { stage.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 80); // 16.11: phones: bring the game into view
       const best = (me.games[id] || {}).best || 0;
       const end = (score, ms) => submit(id, score, ms);
       stopFn = ({ snake: snakeGame, 2048: game2048, aim: aimGame, typing: typingGame, ...MORE_FNS, ...THREE_FNS, ...PLUS_FNS, ...CHESS_FNS, ...CARD_FNS, ...MORE2_FNS })[id](stage, hud, end, best, { root, css, keysForMe });
