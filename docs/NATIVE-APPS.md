@@ -35,7 +35,7 @@ The first screen asks how to open Nebulix (remembered with *Remember my choice*;
 
 `app/src/ports.rs` ports sections of the website natively over the same API, drawn by one Slint page
 (`app/ui/sections.slint`) from blocks: headings, stats, tabs, cards with actions and progress, forms and letter grids.
-Each section is a `build` function (what to show) and its arm in `act_on` (what a button does). Ported in 17.2:
+Each section is a `build` function (what to show) and its arm in `act_on` (what a button does). Ported in 17.2 (31):
 
 | Section | What works natively |
 |---|---|
@@ -59,6 +59,17 @@ Each section is a `build` function (what to show) and its arm in `act_on` (what 
 | Links | Mirrors and their check, short links (create, delete) |
 | Shop & Locker | Daily Shop (bundles, featured, daily, exclusive, utilities) and buying; Locker with equip / unequip |
 | Recruitment | Teams / players, interest, delete |
+| Invest | Market with real prices, portfolio and profit, buy and sell shares |
+| Discover games | Free games and store deals (open in the browser) |
+| World Boss | Live boss with HP, powers, top fighters, summoning |
+| Market | Profile cosmetics by category, buy, equip |
+| Nebula Vault | Featured, deals, top, rated, new and free games; get / buy (playing opens the web) |
+| Game library | Add games, move between playing / backlog / done / dropped, delete |
+| Downloads | Cloud downloads to Drive, usage, delete |
+| Match tracker | Win rate and K/D, log a match, delete |
+| Community Cups | Cups with places, joining (brackets on the web) |
+| Profile | Your profile, level, coins, gems, badges |
+| Nova AI | The website's AI chat (same models), saved chats, new chat, delete |
 
 Buttons that need the web (playing a game, the clan admin, homes and cars, a recruitment post) open the website at
 that section inside the app. Spanish for these screens comes from the website's dictionary plus `PORTS_ES` in
@@ -127,7 +138,7 @@ the app says how to install it on that system.
 
 ## Changes
 - **17.2.0:** the launcher (native app or the exact website inside the app), *All apps* with every section of the
-  website, 20 more sections ported natively (see above), and the server's one-time sign-in hand-off for the web view.
+  website, 31 sections ported natively (see above), and the server's one-time sign-in hand-off for the web view.
 - **17.1.0:** Drive downloads go to the real downloads folder on Linux, also when it is localised
   (`XDG_DOWNLOAD_DIR` / `~/.config/user-dirs.dirs`, e.g. `~/Descargas`); before, a missing `~/Downloads` sent files
   to the app's hidden data folder. `~/Downloads` is created when there is no other. The Spanish dictionary embedded
@@ -167,7 +178,7 @@ the app says how to install it on that system.
   - Android detection, the phone layout, and sign-out;
   - the launcher, the *All apps* catalog and its search;
   - every native port loads, with real actions (a word guess, a note, a task, a forum post and comment, an Echo post,
-    a squad, the Locker). 60 checks in 17.2.
+    a squad, the Locker, a library game, a logged match, a Nova question). 74 checks in 17.2.
 - Test switches: `NEBULIX_DATA_DIR` (data folder), `NEBULIX_NO_KEYRING` (file secrets instead of the OS store),
   `NEBULIX_QEMU_DISPLAY=none`, `NEBULIX_EMU_HEADLESS=1`, `NEBULIX_ANDROID_SDK` (reuse an existing SDK).
 
