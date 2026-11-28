@@ -108,6 +108,13 @@ fn main() {
         let _: Value = pc.put("/api/e2ee/key", &json!({ "pub": peer_key.public })).unwrap();
 
         // ---- login (Spanish UI) ----
+        // ---- launcher: native port or exact website ----
+        shot2(&w, &dir, "00-launcher", 1180, 760);
+        ok(ui(&w, |u| u.global::<Api>().get_launcher()), "starts on the launcher (native or website)");
+        ok(ui(&w, |u| { let a = u.global::<Api>(); a.get_app_count() > 80 && a.get_native_count() >= 5 }), "the catalog lists every website section");
+        shot2(&w, &dir, "00-launcher-phone", 390, 844);
+        ui(&w, |u| u.global::<Api>().invoke_choose_mode("native".into(), false));
+        ok(ui(&w, |u| !u.global::<Api>().get_launcher()), "choosing the native app leaves the launcher");
         shot2(&w, &dir, "01-login", 1180, 760);
         ok(ui(&w, |u| !u.global::<Api>().get_signed_in()), "starts on the sign-in page");
         let (m2, p2) = (me.clone(), format!("Test-pass-{me}9"));
@@ -233,6 +240,12 @@ fn main() {
         // ---- settings: English ----
         ui(&w, |u| { u.global::<Api>().set_page(7); u.global::<Api>().invoke_set_lang("en".into()); });
         shot2(&w, &dir, "12-settings-en", 1180, 760);
+        ui(&w, |u| u.global::<Api>().set_page(8));
+        shot2(&w, &dir, "13-apps", 1180, 760);
+        ui(&w, |u| u.global::<Api>().invoke_filter_apps("drive".into()));
+        ok(ui(&w, |u| { use slint::Model; let g = u.global::<Api>().get_app_groups(); g.iter().map(|x| x.tiles.row_count()).sum::<usize>() >= 1 && g.iter().all(|x| x.tiles.iter().all(|t| t.label.to_lowercase().contains("drive") || t.route.contains("drive") || t.desc.to_lowercase().contains("drive"))) }), "the app search filters the catalog");
+        ui(&w, |u| u.global::<Api>().invoke_filter_apps("".into()));
+        shot2(&w, &dir, "14-phone-apps", 390, 844);
         ui(&w, |u| u.global::<Api>().invoke_set_lang("es".into()));
 
         // ---- sign out ----

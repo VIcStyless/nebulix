@@ -9,6 +9,10 @@ mod desktop;
 mod drive;
 pub mod i18n;
 mod util;
+pub mod web;
+mod launcher;
+mod catalog;
+mod ports;
 
 use app::{App, Ctx};
 use serde_json::json;
@@ -37,6 +41,7 @@ pub fn start() -> Result<AppWindow, slint::PlatformError> {
     });
     wire(&ctx, &ui);
     app::init(&ctx, &ui);
+    launcher::init(&ui);
     let t = page_timer(&ctx);
     TIMER.with(|x| *x.borrow_mut() = Some(t));
     Ok(ui)
@@ -80,6 +85,15 @@ fn wire(ctx: &Ctx, ui: &AppWindow) {
     on!(api, ctx, on_drive_new_folder, |c, name| drive::new_folder(c, name.into()));
     on!(api, ctx, on_drive_delete, |c, id| drive::delete(c, id.into()));
     on!(api, ctx, on_drive_star, |c, id| drive::star(c, id.into()));
+    // launcher: native port or the exact website
+    on!(api, ctx, on_choose_mode, |c, mode, remember| if let Some(ui) = c.ui.upgrade() { launcher::choose(c, &ui, &mode, remember) });
+    on!(api, ctx, on_set_start_mode, |c, mode| if let Some(ui) = c.ui.upgrade() { launcher::set_start_mode(&ui, &mode) });
+    on!(api, ctx, on_show_launcher, |c| if let Some(ui) = c.ui.upgrade() { ui.global::<Api>().set_launcher(true) });
+    on!(api, ctx, on_open_web, |c, route| { let r = if route == "@page" { c.ui.upgrade().map(|ui| launcher::route_of_page(ui.global::<Api>().get_page()).to_string()).unwrap_or_default() } else { route.into() }; web::open(c, r) });
+    on!(api, ctx, on_close_web, |c| if let Some(ui) = c.ui.upgrade() { web::close(&ui) });
+    on!(api, ctx, on_web_back, |c| if let Some(ui) = c.ui.upgrade() { web::back(&ui) });
+    on!(api, ctx, on_open_app, |c, route| if let Some(ui) = c.ui.upgrade() { launcher::open_app(c, &ui, &route) });
+    on!(api, ctx, on_filter_apps, |c, q| if let Some(ui) = c.ui.upgrade() { launcher::paint(&ui, &q) });
     // wallet
     on!(api, ctx, on_transfer, |c, to, amount, note| app::transfer(c, to.into(), amount.into(), note.into()));
     // settings
@@ -157,6 +171,11 @@ fn page_timer(ctx: &Ctx) -> slint::Timer {
 #[no_mangle]
 fn android_main(app: slint::android::AndroidApp) {
     if let Some(p) = app.internal_data_path() { nebulix_core::store::set_data_dir(p); }
+    web::android::init(&app);
     slint::android::init(app).expect("Slint Android backend");
     run().expect("Nebulix");
 }
+
+/// Desktop: the website address to open at start when "Exact website" is the remembered launcher choice.
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+pub fn direct_web() -> Option<String> { launcher::direct_web() }

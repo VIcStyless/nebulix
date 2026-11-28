@@ -85,6 +85,7 @@ const linkFor = (kind, u, code) => `${cfg.appOrigin}/#/link?a=${kind}&u=${u.id}&
 // account still had to sign in with its own password (and 2FA) once.
 const ALTS = () => (cfg.secureCookies ? '__Host-nx_alts' : 'nx_alts');
 const MAX_ALTS = 5;
+const HANDOFF = new Map(); /* one-time native → web view sign-in codes: sha256(code) → { uid, exp } */
 function sessionOf(tok) {
   if (!tok || tok.length > 80) return null;
   const s = S.sessions[sha256(tok)]; if (!s || now() - s.created > 30 * 86400000) return null;
@@ -347,6 +348,28 @@ module.exports = function register(r) {
     if (c.body && c.body.all) { for (const x of rest) delete S.sessions[sha256(x)]; S.store.touch('sessions'); setCookies(c, '', []); return { ok: true }; }
     setCookies(c, rest[0] || '', rest);
     return { ok: true, switched: !!rest[0] };
+  });
+
+  // ----- native app → web view hand-off -----
+  // The native apps can open the exact website inside the app (a system web view). So that it starts signed in, the
+  // app asks for a one-time code with its own session and the web view opens /api/auth/handoff?t=<code>, which signs
+  // that web view in as a new session of the same account. Codes live 60 s in memory, work once and are stored hashed.
+  r.post('/api/auth/handoff', { auth: true, limit: [20, 600000, 'user'] }, async (c) => {
+    const t = now();
+    for (const [k, v] of HANDOFF) if (v.exp < t) HANDOFF.delete(k);
+    if (HANDOFF.size > 5000) throw new HttpError(503, 'busy', 'Try again in a minute');
+    const code = rid(32);
+    HANDOFF.set(sha256(code), { uid: c.user.id, exp: t + 60000 });
+    return { code, expiresIn: 60 };
+  });
+  r.get('/api/auth/handoff', { limit: [30, 600000] }, async (c) => {
+    const code = String(c.query.t || '');
+    const key = /^[\w-]{20,80}$/.test(code) ? sha256(code) : '';
+    const h = key && HANDOFF.get(key); if (key) HANDOFF.delete(key);
+    const to = /^#\/[\w\-/?=&.%]{0,200}$/.test(String(c.query.to || '')) ? String(c.query.to) : '#/home';
+    const u = h && h.exp >= now() ? S.users[h.uid] : null;
+    if (u && !u.deleted && !(u.banned && (!u.banned.until || u.banned.until > now()))) createSession(c, u);
+    c.res.writeHead(302, { Location: '/' + to, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end();
   });
 
   // ----- alt accounts -----

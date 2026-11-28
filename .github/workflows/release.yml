@@ -142,6 +142,8 @@ jobs:
             export CARGO_APK_RELEASE_KEYSTORE="$RUNNER_TEMP/test.jks" CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android
           fi
           cargo apk build --release -p nebulix-app --lib   # only the Android library (the crate also has the desktop binary)
+          # the small Java part (the in-app website, WebPanel) as classes.dex, then align and sign again with the same key
+          packaging/android/add-dex.sh target/release/apk/Nebulix.apk "$CARGO_APK_RELEASE_KEYSTORE" "$CARGO_APK_RELEASE_KEYSTORE_PASSWORD"
           mkdir -p out && cp target/release/apk/Nebulix.apk "out/Nebulix-$V-android.apk"
           rm -f "$RUNNER_TEMP/release.p12"
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "out/Nebulix-$V-android.apk" | head -3

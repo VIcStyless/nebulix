@@ -14,6 +14,8 @@ export struct Vm {
 export struct ImageChoice { id: string, name: string, about: string, size: string, local: bool, path: string }
 export struct Avd { id: string, name: string, api: int, version: string, profile: string, state: string, cpus: int, ram: int, storage: int }
 export struct Choice { id: string, label: string }
+export struct AppTile { route: string, label: string, desc: string, icon: string, c1: color, c2: color, native: bool }
+export struct AppGroup { name: string, tiles: [AppTile] }
 
 export global Api {
     // ---- session ----
@@ -29,6 +31,26 @@ export global Api {
     in-out property <int> page: 0;
     in-out property <bool> online;
     in-out property <string> lang: "es";
+
+    // ---- launcher: native port or the exact website ----
+    /// the first screen (choose native or web); hidden once a choice is made or remembered
+    in-out property <bool> launcher: true;
+    /// "ask" | "native" | "web": what opening Nebulix does
+    in-out property <string> start-mode: "ask";
+    /// the website is shown inside this window (phones); desktop opens it in its own window
+    in-out property <bool> web-open;
+    in-out property <length> web-bar-height: 52px;
+    in-out property <[AppGroup]> app-groups;
+    in-out property <int> app-count;
+    in-out property <int> native-count;
+    callback choose-mode(string, bool);
+    callback set-start-mode(string);
+    callback show-launcher();
+    callback open-web(string);
+    callback close-web();
+    callback web-back();
+    callback open-app(string);
+    callback filter-apps(string);
 
     // ---- login ----
     in-out property <bool> need-2fa;

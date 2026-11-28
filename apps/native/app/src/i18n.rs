@@ -58,6 +58,7 @@ fn es_extra(s: &str) -> Option<&'static str> {
     Some(match s {
         "Network error. Check your connection." => "Error de red. Comprueba tu conexión.",
         "Connected" => "Conectado",
+        "The website opened in its own window" => "La web se ha abierto en su propia ventana",
         "Saved to {path}" => "Guardado en {path}",
         "Uploaded {name}" => "Subido {name}",
         "Downloading {what}" => "Descargando {what}",
