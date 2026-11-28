@@ -47,6 +47,8 @@ function appHeaders() {
 
 // ---------- static files ----------
 const fileCache = new Map(); // abs path -> { mtime, size, etag, raw, gz, br }
+const loading = new Map(); // abs path -> callbacks waiting for the file being read and compressed
+const gzipAsync = require('util').promisify(zlib.gzip); const brotliAsync = require('util').promisify(zlib.brotliCompress);
 // big files: streamed from disk with Range support, never held in memory (VM disk images)
 function sendBig(req, res, abs, st, type) {
       const etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
@@ -74,10 +76,25 @@ function buildCssBundle(html) {
   return cssBundle;
 }
 function cssStamp() { try { return cssBundle.hrefs.map((h) => { const s = fs.statSync(path.join(cfg.publicDir, h)); return s.size + ':' + Math.floor(s.mtimeMs); }).join('|'); } catch { return ''; } }
+// 16.11: the modules app.js imports statically (and theirs), so index.html can ask for all of them at once with
+// <link rel="modulepreload"> instead of the browser discovering them level by level (4 levels = 4 round trips on a phone).
+function moduleGraph(entry) {
+  const seen = new Set(); const order = [];
+  const walk = (rel) => {
+    if (seen.has(rel)) return; seen.add(rel); let src;
+    try { src = fs.readFileSync(path.join(cfg.publicDir, rel), 'utf8'); } catch { return; }
+    order.push(rel);
+    for (const m of src.matchAll(/^\s*(?:import|export)\s+(?:[^'"`;]*?\sfrom\s+)?['"](\.{1,2}\/[^'"]+\.m?js)['"]/gm)) walk(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+  };
+  walk(entry); return order.slice(1);
+}
 function bundleHtml(raw) {
-  const html = raw.toString('utf8'); const b = buildCssBundle(html); if (!b) return raw;
-  let first = true; const out = html.replace(/<link rel="stylesheet" href="\/css\/[a-z0-9-]+\.css">\n?/g, () => { if (!first) return ''; first = false; return '<link rel="stylesheet" href="' + b.url + '">\n'; });
-  return Buffer.from(out);
+  let html = raw.toString('utf8'); const b = buildCssBundle(html);
+  if (b) { let first = true; html = html.replace(/<link rel="stylesheet" href="\/css\/[a-z0-9-]+\.css">\n?/g, () => { if (!first) return ''; first = false; return '<link rel="stylesheet" href="' + b.url + '">\n'; }); }
+  const tag = '<script type="module" src="/js/app.js"></script>';
+  // the app's own static imports, then Home's (where most visits start)
+  if (html.includes(tag)) { try { const core = moduleGraph('/js/app.js'); const home = ['/js/views/home.js', ...moduleGraph('/js/views/home.js')].filter((m) => !core.includes(m)); const pre = [...core, ...home].map((m) => `<link rel="modulepreload" href="${m}">`).join('\n'); if (pre) html = html.replace('</head>', pre + '\n</head>'); } catch (e) { console.error('[modulepreload]', e.message); } }
+  return Buffer.from(html);
 }
 function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
@@ -104,7 +121,8 @@ function serveStatic(req, res, pathname) {
     let ent = fileCache.get(abs);
     const fresh = ent && ent.mtime === st.mtimeMs && ent.size === st.size && (rel !== '/index.html' || !cssBundle || ent.css === cssStamp());
     const send = () => {
-      const h = Object.assign({ 'Content-Type': type, ETag: ent.etag, 'Cache-Control': ext === '.html' || ext === '.js' || ext === '.css' || ext === '.mjs' || ext === '.json' ? 'no-cache' : 'public, max-age=86400' }, appHeaders());
+      const longLived = rel.startsWith('/js/vendor/') || rel.startsWith('/vm/'); // pinned third-party code: only changes on an upgrade
+      const h = Object.assign({ 'Content-Type': type, ETag: ent.etag, 'Cache-Control': longLived ? 'public, max-age=86400, stale-while-revalidate=604800' : ext === '.html' || ext === '.js' || ext === '.css' || ext === '.mjs' || ext === '.json' ? 'no-cache' : 'public, max-age=86400' }, appHeaders());
       if (ext !== '.html') { delete h['Content-Security-Policy']; delete h['X-Frame-Options']; delete h['Cross-Origin-Opener-Policy']; delete h['Permissions-Policy']; }
       if (req.headers['if-none-match'] === ent.etag) { res.writeHead(304, h); return res.end(); }
       const ae = String(req.headers['accept-encoding'] || '');
@@ -119,18 +137,32 @@ function serveStatic(req, res, pathname) {
       res.end(req.method === 'HEAD' ? undefined : body);
     };
     if (fresh) return send();
-    fs.readFile(abs, (e2, raw) => {
-      if (e2) return notFound(res);
+    // 16.11: the first request for a file after a deploy compressed it synchronously (brotli quality 9 blocks the
+    // event loop for a while on big modules); now it is compressed on the thread pool, and requests that arrive
+    // meanwhile wait for that one result instead of each compressing the file again
+    if (loading.has(abs)) { loading.get(abs).push(() => { ent = fileCache.get(abs); if (ent) send(); else notFound(res); }); return; }
+    loading.set(abs, []);
+    const done = () => { const w = loading.get(abs) || []; loading.delete(abs); for (const f of w) { try { f(); } catch {} } };
+    fs.readFile(abs, async (e2, raw) => {
+      if (e2) { notFound(res); return done(); }
       if (rel === '/index.html') { try { raw = bundleHtml(raw); } catch (err) { console.error('[css bundle]', err.message); } }
       ent = { mtime: st.mtimeMs, size: st.size, raw, etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, gz: null, br: null };
       if (COMPRESSIBLE.has(ext) && raw.length > 1024) {
-        try { const big = raw.length > 1048576; ent.gz = zlib.gzipSync(raw, { level: big ? 5 : 9 }); ent.br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: big ? 4 : 9 } }); } catch {} // big files (emulator, disk images): fast settings so the server never stalls
+        try { const big = raw.length > 1048576; [ent.gz, ent.br] = await Promise.all([gzipAsync(raw, { level: big ? 5 : 9 }), brotliAsync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: big ? 4 : 9 } })]); } catch {} // big files (emulator, disk images): faster settings
       }
       if (rel === '/index.html' && cssBundle) { ent.css = cssBundle.stamp; ent.etag = ent.etag.slice(0, -1) + '-' + cssBundle.etag.slice(2, -1) + '"'; } // the page changes when the styles do
       fileCache.set(abs, ent);
-      send();
+      send(); done();
     });
   });
+}
+// 16.11: right after start-up, read and compress the page and the modules every visit needs, so the first visitors
+// after a deploy do not wait for it. Uses the normal path with a throwaway response.
+function warmStatic() {
+  const list = ['/', '/js/es.js', '/js/boot.js', '/js/app.js', ...(() => { try { return moduleGraph('/js/app.js'); } catch { return []; } })(), '/js/views/home.js'];
+  const sink = () => ({ writeHead() {}, end() {}, setHeader() {}, on() {}, once() {}, emit() {}, write() { return true; } });
+  let i = 0; const next = () => { if (i >= list.length) return; const p = list[i++]; try { serveStatic({ method: 'GET', headers: {} }, sink(), p); } catch {} setTimeout(next, 15).unref(); };
+  setTimeout(next, 200).unref();
 }
 function notFound(res) {
   const body = Buffer.from('Not found');
@@ -249,6 +281,7 @@ async function start(opts = {}) {
     return s;
   };
   await new Promise((resolve, reject) => { const s = make(); s.once('error', reject); s.listen(port, cfg.host, resolve); });
+  warmStatic();
   // "localhost" can resolve to ::1 first on some systems; listen there too when we are loopback-only
   if (cfg.host === '127.0.0.1') {
     await new Promise((resolve) => { const s = make(); s.once('error', () => { servers.splice(servers.indexOf(s), 1); resolve(); }); s.listen(port, '::1', resolve); });

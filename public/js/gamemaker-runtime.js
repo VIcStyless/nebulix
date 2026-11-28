@@ -6,7 +6,7 @@ export function runGame(canvas, level, hooks) {
   hooks = hooks || {};
   const T = 32; const g = canvas.getContext('2d'); const W = level.w, H = level.h;
   // win text in the page language (editor) or the player's browser language (published game); Spanish or English
-  const es = /^es/i.test(level.lang || document.documentElement.getAttribute('lang') || navigator.language || ''); const TX = es ? ['¡Nivel completado!', ' puntos · R para repetir'] : ['Level complete!', ' points · R to replay'];
+  const es = /^es/i.test(level.lang || document.documentElement.getAttribute('lang') || navigator.language || ''); const TX = es ? ['¡Nivel completado!', ' puntos · R o toca para repetir'] : ['Level complete!', ' points · R or tap to replay'];
   const grav = (level.gravity || 10) * 0.12, jumpV = -(level.jump || 10) * 1.05, speed = (level.speed || 10) * 0.32;
   let grid, coins, enemies, p, cam, state, score, collected, time, keys = {}, raf = 0, last = 0, deaths = 0, stopped = false, steps = 0;
   const solid = (c) => c === '#' || c === 'B';
@@ -26,7 +26,7 @@ export function runGame(canvas, level, hooks) {
   function die() { deaths++; if (hooks.onEvent) hooks.onEvent('death'); state = 'dead'; setTimeout(() => { if (!stopped) { const s = score; reset(false); score = s; } }, 900); }
   function step() {
     if (state !== 'play') return; time += 1 / 60; if (hooks.onStep) hooks.onStep(steps++); // optional: replays and tests drive input per physics step
-    const left = keys.ArrowLeft || keys.a || keys.A, right = keys.ArrowRight || keys.d || keys.D, jump = keys[' '] || keys.ArrowUp || keys.w || keys.W;
+    const left = keys.ArrowLeft || keys.a || keys.A || keys.gpL, right = keys.ArrowRight || keys.d || keys.D || keys.gpR, jump = keys[' '] || keys.ArrowUp || keys.w || keys.W || keys.gpJ;
     p.vx = (right ? speed : 0) - (left ? speed : 0); if (jump && p.ground) { p.vy = jumpV; p.ground = false; }
     p.vy = Math.min(p.vy + grav, 14); collide(p, p.vx, 0); collide(p, 0, p.vy);
     if (p.y > H * T + 64) return die();
@@ -59,10 +59,11 @@ export function runGame(canvas, level, hooks) {
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(8, 8, 250, 30); g.fillStyle = '#fff'; g.font = 'bold 16px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('★ ' + score + '   ● ' + collected + '/' + coins + '   ⏱ ' + time.toFixed(1), 18, 23);
     if (state === 'won') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, vw, vh); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 40px system-ui'; g.fillText(TX[0], vw / 2, vh / 2 - 20); g.font = '20px system-ui'; g.fillText(score + TX[1], vw / 2, vh / 2 + 24); g.textAlign = 'left'; }
   }
-  function loop(now) { if (stopped) return; if (!last) last = now; let acc = Math.min(100, now - last); last = now; while (acc > 0) { step(); acc -= 1000 / 60; } draw(); raf = requestAnimationFrame(loop); }
+  function pad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (let i = 0; i < ps.length; i++) if (ps[i] && ps[i].connected) { gp = ps[i]; break; } if (!gp) { if (keys.gpOn) { keys.gpL = keys.gpR = keys.gpJ = false; keys.gpOn = false; } return; } keys.gpOn = true; const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed); const ax = gp.axes[0] || 0; keys.gpL = ax < -0.4 || b(14); keys.gpR = ax > 0.4 || b(15); const j = b(0) || b(1) || b(12); if (j && !keys.gpJ && state === 'won') reset(true); keys.gpJ = j; }
+  function loop(now) { if (stopped) return; pad(); if (!last) last = now; let acc = Math.min(100, now - last); last = now; while (acc > 0) { step(); acc -= 1000 / 60; } draw(); raf = requestAnimationFrame(loop); }
   const kd = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'ArrowDown'].includes(e.key)) e.preventDefault(); keys[e.key] = true; if ((e.key === 'r' || e.key === 'R') && state === 'won') { reset(true); } };
   const ku = (e) => { keys[e.key] = false; };
-  addEventListener('keydown', kd); addEventListener('keyup', ku);
+  addEventListener('keydown', kd); addEventListener('keyup', ku); const tap = () => { if (state === 'won') reset(true); }; canvas.addEventListener('pointerdown', tap);
   reset(true); raf = requestAnimationFrame(loop);
-  return { press: (k, on) => { keys[k] = on; }, restart: () => reset(true), stop: () => { stopped = true; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); }, get state() { return { state, score, collected, coins, x: p.x, y: p.y, deaths }; } };
+  return { press: (k, on) => { keys[k] = on; }, restart: () => reset(true), stop: () => { stopped = true; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); canvas.removeEventListener('pointerdown', tap); }, get state() { return { state, score, collected, coins, x: p.x, y: p.y, deaths }; } };
 }

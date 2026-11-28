@@ -41,3 +41,9 @@ To use the camera, microphone, location or MIDI devices, add a `nebulix.json` fi
 
 Players see what the game asks for before installing or playing, and the game only gets the permissions they allow
 (the browser also asks them again for camera and microphone). Allowed values: `camera`, `microphone`, `geolocation`, `midi`.
+
+## Touch screens (16.11)
+On phones and tablets, Hub games get an optional on-screen gamepad (the 🎮 button, top left). It sends real
+keyboard events to your game — d-pad as arrow keys or WASD (the player chooses), A as Space and B as Enter, with
+`key`, `code` and `keyCode` set — so a keyboard-only game becomes playable. Games with their own touch controls are
+not affected: the pad only appears when the player opens it.

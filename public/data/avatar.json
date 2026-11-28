@@ -1,0 +1,57 @@
+{
+  "_": "Nebulix 3D avatar parts. Shared by the server (validation, prices) and the client (renderer, editor). gems > 0 = premium part bought with gems; coins > 0 = bought with coins.",
+  "skin": ["#ffe0c7", "#f5c9a5", "#e0a97e", "#c68b5e", "#a0673f", "#7a4a2a", "#5a3520", "#b9f3ff", "#c9b8ff"],
+  "hairColor": ["#1b1b1f", "#4a2f1d", "#7b4a26", "#c58b45", "#f1d27a", "#e8e8e8", "#d1335b", "#7c5cff", "#22c3e6", "#3ddc84", "#ff8a3d"],
+  "color": ["#7c5cff", "#22c3e6", "#3ddc84", "#f5b84a", "#ef4444", "#ec4899", "#f8fafc", "#1f2937", "#0ea5e9", "#a3e635"],
+  "parts": {
+    "hair": [
+      { "id": "none", "n": ["Bald", "Calvo"] },
+      { "id": "short", "n": ["Short", "Corto"] },
+      { "id": "spiky", "n": ["Spiky", "De punta"] },
+      { "id": "long", "n": ["Long", "Largo"] },
+      { "id": "bun", "n": ["Bun", "Moño"] },
+      { "id": "afro", "n": ["Afro", "Afro"], "coins": 1500 },
+      { "id": "mohawk", "n": ["Mohawk", "Cresta"], "coins": 2500 },
+      { "id": "twintails", "n": ["Twin tails", "Coletas"], "coins": 2500 }
+    ],
+    "eyes": [
+      { "id": "dot", "n": ["Dots", "Puntos"] },
+      { "id": "happy", "n": ["Happy", "Feliz"] },
+      { "id": "wink", "n": ["Wink", "Guiño"] },
+      { "id": "cool", "n": ["Cool", "Chulo"] },
+      { "id": "star", "n": ["Star eyes", "Ojos de estrella"], "gems": 15 }
+    ],
+    "top": [
+      { "id": "tee", "n": ["T-shirt", "Camiseta"] },
+      { "id": "hoodie", "n": ["Hoodie", "Sudadera"] },
+      { "id": "suit", "n": ["Suit", "Traje"], "coins": 5000 },
+      { "id": "armor", "n": ["Space armor", "Armadura espacial"], "gems": 40 },
+      { "id": "robe", "n": ["Wizard robe", "Túnica de mago"], "gems": 30 }
+    ],
+    "hat": [
+      { "id": "none", "n": ["None", "Nada"] },
+      { "id": "cap", "n": ["Cap", "Gorra"] },
+      { "id": "beanie", "n": ["Beanie", "Gorro"] },
+      { "id": "tophat", "n": ["Top hat", "Chistera"], "coins": 8000 },
+      { "id": "crown", "n": ["Crown", "Corona"], "gems": 80 },
+      { "id": "halo", "n": ["Halo", "Aureola"], "gems": 60 },
+      { "id": "horns", "n": ["Horns", "Cuernos"], "gems": 40 },
+      { "id": "headset", "n": ["Gaming headset", "Cascos gamer"], "coins": 3000 }
+    ],
+    "acc": [
+      { "id": "none", "n": ["None", "Nada"] },
+      { "id": "glasses", "n": ["Glasses", "Gafas"] },
+      { "id": "shades", "n": ["Sunglasses", "Gafas de sol"], "coins": 1200 },
+      { "id": "visor", "n": ["Neon visor", "Visor neón"], "gems": 25 },
+      { "id": "wings", "n": ["Wings", "Alas"], "gems": 120 },
+      { "id": "cape", "n": ["Cape", "Capa"], "gems": 50 }
+    ],
+    "aura": [
+      { "id": "none", "n": ["None", "Nada"] },
+      { "id": "sparkle", "n": ["Sparkles", "Destellos"], "gems": 30 },
+      { "id": "fire", "n": ["Fire", "Fuego"], "gems": 70 },
+      { "id": "rainbow", "n": ["Rainbow", "Arcoíris"], "gems": 150 }
+    ]
+  },
+  "default": { "skin": 1, "hair": "short", "hairColor": 1, "eyes": "dot", "top": "hoodie", "topColor": 0, "hat": "none", "acc": "none", "aura": "none", "pants": 7 }
+}

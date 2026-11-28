@@ -48,9 +48,10 @@ function bloomSvg() {
 <filter id="soft"><feGaussianBlur stdDeviation="40"/></filter></defs>
 <rect width="1600" height="900" fill="url(#bg)"/><g filter="url(#soft)"><ellipse cx="1050" cy="420" rx="520" ry="300" fill="url(#n0)" transform="rotate(-18 1050 420)"/><ellipse cx="760" cy="560" rx="460" ry="220" fill="url(#n1)" transform="rotate(12 760 560)"/><ellipse cx="1250" cy="640" rx="320" ry="200" fill="url(#n2)"/></g>${stars}</svg>`;
 }
-const appOf = (name) => APPS.find((a) => a[0] === name) || [name, name, 'window', '#cbd5e1'];
+const appOf = (name) => APPS.find((a) => a[0] === name) || [name, name, 'grid', metaOf(name)[0]];
 const ic = (name, size = 22) => icon(name, size);
-const tile = (name, size, cls) => { const [, , e, col] = appOf(name); return h('span.os-ic' + (cls || ''), { style: `--c:${col}` }, ic(e, size)); };
+const colours = (name, col) => (APP_META[name] ? metaOf(name).slice(0, 2) : [col || metaOf(name)[0], col || metaOf(name)[1]]);
+const tile = (name, size, cls) => { const [, , e, col] = appOf(name); const [c1, c2] = colours(name, col); return h('span.os-ic' + (cls || ''), { style: `--c:${c1};--c2:${c2}` }, ic(e, size)); };
 const MIN_W = 380, MIN_H = 260;
 
 export function createDesktop({ loaders: baseLoaders, cache, go, onExit, logout, palette, accountMenu, announcements, groups = [] }) {
@@ -59,7 +60,7 @@ export function createDesktop({ loaders: baseLoaders, cache, go, onExit, logout,
   const cats = groups.map(([g, items]) => [CAT_NAME[g] || g, items.map((x) => x[0])]);
   if (groups.length) {
     const known = new Map(APPS.map((a) => [a[0], a]));
-    const fromNav = groups.flatMap(([, items]) => items).map(([k, l, i]) => [k, l, i, (APP_META[k] ? metaOf(k)[0] : (known.get(k) || [])[3]) || '#64748b']);
+    const fromNav = groups.flatMap(([, items]) => items).map(([k, l, i]) => [k, l, i, (APP_META[k] ? metaOf(k)[0] : (known.get(k) || [])[3]) || metaOf(k)[0]]);
     const extra = APPS.filter((a) => !fromNav.some((x) => x[0] === a[0])).map((a) => (APP_META[a[0]] ? [a[0], a[1], a[2], metaOf(a[0])[0]] : a));
     APPS.splice(0, APPS.length, ...fromNav, ...extra);
     cats.push(['Tools', extra.map((a) => a[0])]);
@@ -135,7 +136,7 @@ export function createDesktop({ loaders: baseLoaders, cache, go, onExit, logout,
     const list = [...wins.values()].sort((a, b) => b.z - a.z);
     const card = (w) => h('div.os-tvc' + (w === focused ? '.on' : '') + (w.min ? '.min' : ''), { onClick: () => { taskView(false); focus(w); } },
       h('div.os-tvh', tile(w.name, 13, '.sm'), h('b.grow.ellipsis', w.title || t(appOf(w.name)[1])), h('button.os-tbtn', { 'aria-label': t('Close window'), onClick: (e) => { e.stopPropagation(); close(w); taskView(true); } }, icon('x', 14))),
-      h('div.os-tvb', { style: `--c:${appOf(w.name)[3]}` }, tile(w.name, 30), w.min ? h('span.tiny', t('Minimized')) : null));
+      h('div.os-tvb', { style: `--c:${colours(w.name, appOf(w.name)[3])[0]}` }, tile(w.name, 30), w.min ? h('span.tiny', t('Minimized')) : null));
     tvEl = h('div.os-tview', { onClick: (e) => { if (e.target === tvEl) taskView(false); } },
       h('div.os-tvtop', h('b', t('Task view')), h('span.tiny', t('{n} windows', { n: list.length })), h('div.grow'), list.length ? h('button.btn.sm', { onClick: () => { taskView(false); tileAll(); } }, icon('layout', 14), t('Tile open windows')) : null,
         list.length ? h('button.btn.sm.danger', { onClick: () => { for (const w of [...wins.values()]) close(w); taskView(false); } }, icon('x', 14), t('Close all')) : null),

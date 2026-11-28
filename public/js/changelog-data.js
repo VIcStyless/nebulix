@@ -2,6 +2,71 @@
 // Each change: { type: 'new' | 'improved' | 'fixed', en: '…', es: '…' }. The view shows es for Spanish, en otherwise.
 export const CHANGELOG = [
   {
+    "v": "16.11",
+    "date": "2026-11-28",
+    "title": {
+      "en": "Touch controls, Pixel Studio and Beat Maker",
+      "es": "Controles táctiles, Estudio Pixel y Creador de ritmos"
+    },
+    "changes": [
+      {
+        "type": "new",
+        "en": "Pixel Studio (Create): pixel art and sprite animation with frames, onion skin and a live preview; export PNG, sprite sheets or animated GIFs and save projects to Drive.",
+        "es": "Estudio Pixel (Crear): pixel art y animación de sprites con fotogramas, papel cebolla y vista previa; exporta PNG, hojas de sprites o GIF animados y guarda los proyectos en Drive."
+      },
+      {
+        "type": "new",
+        "en": "Beat Maker (Create): a step sequencer with eight synthesised drums and a bass, four patterns that can chain, swing and starter beats; export WAV or save to Drive.",
+        "es": "Creador de ritmos (Crear): un secuenciador con ocho percusiones sintetizadas y un bajo, cuatro patrones encadenables, swing y ritmos de inicio; exporta WAV o guarda en Drive."
+      },
+      {
+        "type": "new",
+        "en": "Touch controls for the Arena (Royale, Ops, Duels, Box Fight, Realistics) and for Nebula Ops in the Arcade: joystick, drag to aim, fire, jump, aim, reload, crouch, build. Matches go full screen on phones.",
+        "es": "Controles táctiles en la Arena (Royale, Ops, Duelos, Box Fight, Realistics) y en Nebula Ops del Arcade: joystick, apuntar arrastrando, disparar, saltar, apuntar, recargar, agacharse y construir. En el móvil la partida va a pantalla completa."
+      },
+      {
+        "type": "new",
+        "en": "Gamepads (controllers) work in the Arena, Nebula Ops and Game Maker games.",
+        "es": "Los mandos funcionan en la Arena, Nebula Ops y los juegos de Game Maker."
+      },
+      {
+        "type": "new",
+        "en": "Community games in the Hub that only use the keyboard get an optional on-screen gamepad on phones (🎮).",
+        "es": "Los juegos de la comunidad del Hub que solo usan el teclado tienen un mando en pantalla opcional en el móvil (🎮)."
+      },
+      {
+        "type": "improved",
+        "en": "Every app has its own colour and description: no more grey or identical icons (especially in Create and on the desktop).",
+        "es": "Cada app tiene su propio color y descripción: se acabaron los iconos grises o repetidos (sobre todo en Crear y en el escritorio)."
+      },
+      {
+        "type": "improved",
+        "en": "Faster start, above all on phones: the modules load in parallel, Spanish is only downloaded by those who use it and the server no longer stalls compressing files after an update.",
+        "es": "Arranque más rápido, sobre todo en el móvil: los módulos se cargan en paralelo, el español solo lo descarga quien lo usa y el servidor ya no se atasca comprimiendo archivos tras una actualización."
+      },
+      {
+        "type": "fixed",
+        "en": "German, French, Italian and Portuguese showed almost every text in the wrong place; they are right again, with the whole navigation translated.",
+        "es": "Alemán, francés, italiano y portugués mostraban casi todos los textos cambiados; vuelven a estar bien, con toda la navegación traducida."
+      },
+      {
+        "type": "fixed",
+        "en": "Pages were wider than a phone screen (sideways scrolling, zoomed-out text); the top bar now fits.",
+        "es": "Las páginas eran más anchas que la pantalla del móvil (se movían de lado o se veían pequeñas); la barra superior ya cabe."
+      },
+      {
+        "type": "fixed",
+        "en": "A Royale match could fail to start for everyone when a player had the crystal pickaxe.",
+        "es": "Una partida de Royale podía no empezar para nadie si un jugador llevaba el pico de cristal."
+      },
+      {
+        "type": "fixed",
+        "en": "Game Maker games: tap (or press A on a gamepad) to play again after winning.",
+        "es": "Juegos de Game Maker: toca (o pulsa A en el mando) para volver a jugar después de ganar."
+      }
+    ]
+  },
+  {
     "v": "16.10.1",
     "date": "2026-11-28",
     "title": {

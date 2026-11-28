@@ -7,6 +7,10 @@ import { modal } from './ui.js';
 import { startTour } from './tour.js';
 
 const ITEMS = [
+  ['pixel', 'Pixel Studio', 'Draw pixel art and animated sprites; export PNG, sprite sheets or animated GIFs.', 'pixel'],
+  ['drum', 'Beat Maker', 'Make beats with eight drums and a bass synth; export WAV or save them to Drive.', 'beats'],
+  ['gamepad', 'Touch controls in the Arena', 'Joystick, aim by dragging and buttons on phones and tablets; gamepads work too.', 'arena'],
+  ['globe', 'German, French, Italian and Portuguese fixed', 'Almost every text showed in the wrong place in these languages; now they are right.', null],
   ['trophy', 'Community Cups', 'Organise a bracket tournament for any game; players report the scores.', 'cups'],
   ['grid', 'Math solver', 'Equations with steps, derivatives, integrals and graphs in Reference.', 'ref/math'],
   ['clock', 'Playtime', 'Your time in Nebulix games is measured automatically; see it in Game library and share it on your profile.', 'library'],

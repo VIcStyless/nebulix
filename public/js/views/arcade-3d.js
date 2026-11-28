@@ -8,6 +8,7 @@ import { sfx } from '../sfx.js';
 import { load3d, buildAvatar, animateAvatar } from '../avatar3d.js';
 import { rtxPipeline, softShadows, autoTier } from '../rtx.js';
 import { makeFx3d } from '../fx3d.js';
+import { createPad, immersive } from '../touchpad.js';
 
 export const THREE_GAMES = [
   ['ops', 'Nebula Ops (3D)', 'target', 'First-person tactical shooter on Nebula Outpost: rifle, pistol and a scoped sniper. Works on Chromebooks too.', 'pts'],
@@ -245,6 +246,34 @@ function opsGame(stage, hud, end, best) {
     };
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKey);
     const onBlur = () => { keys.clear(); mouseDown = false; }; addEventListener('blur', onBlur);
+    // 16.11: on-screen controls on phones and tablets (and gamepads): joystick, drag to aim, hold to fire, reload,
+    // jump, scope and weapon switch — before, a phone could only move, aim and fire single shots by tapping
+    const WSEQ = ['rifle', 'pistol', 'lance'];
+    const pad = createPad(box, {
+      stick: true, look: true, gpLook: 14,
+      onStick: (x, y) => { for (const k of ['w', 'a', 's', 'd']) keys.delete(k); if (y < -0.38) keys.add('w'); if (y > 0.38) keys.add('s'); if (x < -0.38) keys.add('a'); if (x > 0.38) keys.add('d'); },
+      onLook: (dx, dy) => { if (over) return; const k = me.scoped ? 0.0016 : 0.0052; me.yaw -= dx * k; me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch - dy * k)); },
+      buttons: [
+        { id: 'fire', title: 'Fire', icon: 'target', size: 78, pos: [22, 92], main: true, look: true, gp: [7, 5] },
+        { id: 'jump', title: 'Jump', icon: 'up', size: 58, pos: [116, 28], gp: 0 },
+        { id: 'scope', title: 'Aim', icon: 'zoomin', size: 50, pos: [114, 158], toggle: true, gp: 6 },
+        { id: 'reload', title: 'Reload weapon', icon: 'refresh', size: 46, pos: [28, 196], gp: 2 },
+        { id: 'crouch', title: 'Crouch', icon: 'down', size: 46, pos: [198, 28], toggle: true, gp: 1 },
+        { id: 'swap', title: 'Switch weapon', icon: 'layers', size: 46, pos: [190, 104], gp: 3 },
+      ],
+      onButton: (id, down) => {
+        if (over) return;
+        if (id === 'fire') { mouseDown = down; if (down) shoot(); }
+        else if (id === 'scope') { me.scoped = down && !!WEAPONS[me.w].scope; }
+        else if (id === 'crouch') { if (down) keys.add('c'); else keys.delete('c'); }
+        else if (!down) return;
+        else if (id === 'jump') { onKey({ type: 'keydown', key: ' ', preventDefault() {} }); onKey({ type: 'keyup', key: ' ' }); }
+        else if (id === 'reload') reload();
+        else if (id === 'swap') setWeapon(WSEQ[(WSEQ.indexOf(me.w) + 1) % WSEQ.length]);
+      },
+      onFirstTouch: () => { const l = imm && imm.active ? imm.layer : null; if (l && document.fullscreenEnabled && !document.fullscreenElement && l.requestFullscreen) l.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); },
+    });
+    const imm = pad.touch ? immersive(box) : null; // a phone plays it full screen
     // aiming: pointer lock when the browser allows it; otherwise (some Chromebooks, kiosk/managed browsers, iframes)
     // the mouse aims while it is over the game, using the relative movement of the pointer.
     const sens = () => (me.scoped ? 0.0007 : 0.0022) * (Number(ls('ops.sens')) || 1);
@@ -312,6 +341,7 @@ function opsGame(stage, hud, end, best) {
         me.cd = Math.max(0, me.cd - dt); if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { me.ammo[me.w] = WEAPONS[me.w].mag; me.reloading = 0; } }
         me.recoil = Math.max(0, me.recoil - dt * 0.4);
         if (mouseDown && WEAPONS[me.w].auto) shoot();
+        if (pad.touch) { pad.suspend(over); pad.set('scope', me.scoped); }
         for (const b of bots) {
           if (b.dead) { const p = (now - b.dead) / 600; b.obj.rotation.x = Math.min(Math.PI / 2, p * Math.PI / 2); b.obj.position.y = -Math.min(0.4, p * 0.4); continue; }
           const dx = me.x - b.x, dz = me.z - b.z; const dist = Math.hypot(dx, dz) || 0.001; const see = dist < 46 && los(b.x, b.z, me.x, me.z);
@@ -351,7 +381,7 @@ function opsGame(stage, hud, end, best) {
       showOv(t('Eliminated'), fmt.num(score), t('Round {r} · {k} kills · {hs} headshots', { r: round, k: kills, hs: heads }), t('Play again'), () => { cleanup(); start(); });
     }
     frame();
-    cleanup = () => { fx3.dispose(); if (post) { post.dispose(); post = null; } live = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); document.removeEventListener('pointerlockchange', onLock); document.removeEventListener('pointerlockerror', onLockErr); removeEventListener('blur', onBlur); try { document.exitPointerLock(); } catch {} scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const k of Object.keys(TX)) if (TX[k] && TX[k].dispose) TX[k].dispose(); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} renderer.domElement.remove(); scope.classList.remove('on'); };
+    cleanup = () => { pad.destroy(); if (imm) imm.exit(); fx3.dispose(); if (post) { post.dispose(); post = null; } live = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); document.removeEventListener('pointerlockchange', onLock); document.removeEventListener('pointerlockerror', onLockErr); removeEventListener('blur', onBlur); try { document.exitPointerLock(); } catch {} scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const k of Object.keys(TX)) if (TX[k] && TX[k].dispose) TX[k].dispose(); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} renderer.domElement.remove(); scope.classList.remove('on'); };
   }
   return () => { cleanup(); };
 }

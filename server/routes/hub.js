@@ -295,7 +295,7 @@ module.exports = function register(r) {
     const name = resolveFile(it, c.params.rest);
     // big binary files (game data, music, models…) are streamed; HTML pages get the compatibility shim
     if (name && !/\.html?$/i.test(name)) return streamFile(c.req, c.res, it, name, { 'Content-Security-Policy': require('./code').NET_CSP() });
-    require('./code').sendFiles(c.res, (p) => (it.files[p] ? blobs.readBuffer(it.files[p].sha) : null), c.params.rest, { net: true, inject: (html) => require('../hubshim').inject(html, c.user ? saves()[it.id + ':' + c.user.id] : null) });
+    require('./code').sendFiles(c.res, (p) => (it.files[p] ? blobs.readBuffer(it.files[p].sha) : null), c.params.rest, { net: true, inject: (html) => require('../hubshim').inject(html, c.user ? saves()[it.id + ':' + c.user.id] : null, { pad: it.kind === 'game' }) });
   }
 };
 // The games host (GAMES_ORIGIN, e.g. nebulix-games.fly.dev): only serves the files of Hub games/apps whose creator chose
@@ -340,7 +340,7 @@ function serveGameDomain(req, res) {
   if (/\.[a-z0-9]+\.(br|gz)$/i.test(name)) { enc = /\.br$/i.test(name) ? 'br' : 'gzip'; inner = name.slice(0, -3); }
   const type = require('./code').typeFor(inner);
   const native = it.runMode === 'native';
-  if (/\.html?$/i.test(inner) && !enc) { const sh = NS_SHIM(it.id) + (native ? NATIVE_BAR(it) : ''); const t = buf.toString('utf8'); const mh = t.match(/<head[^>]*>/i); buf = Buffer.from(mh ? t.slice(0, mh.index + mh[0].length) + sh + t.slice(mh.index + mh[0].length) : sh + t); }
+  if (/\.html?$/i.test(inner) && !enc) { const sh = NS_SHIM(it.id) + (native ? NATIVE_BAR(it) : '') + (it.kind === 'game' ? '<script>' + require('../hubshim').VPAD + '</script>' : ''); /* 16.11: on-screen gamepad for keyboard-only games */ const t = buf.toString('utf8'); const mh = t.match(/<head[^>]*>/i); buf = Buffer.from(mh ? t.slice(0, mh.index + mh[0].length) + sh + t.slice(mh.index + mh[0].length) : sh + t); }
   res.writeHead(200, Object.assign(enc ? { 'Content-Encoding': enc } : {}, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Service-Worker-Allowed': key ? `/gp/${key}/${it.id}/` : `/g/${it.id}/` }, ISO));
   res.end(req.method === 'HEAD' ? undefined : buf);

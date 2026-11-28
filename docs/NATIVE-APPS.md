@@ -68,6 +68,12 @@ the app says how to install it on that system.
 - Push notifications while the app is closed (FCM / APNs need Firebase and Apple developer accounts).
 - Viewing remote Cloud PC / Nebulix Android sessions natively with the platform's video decoder.
 
+## Changes
+- **17.1.0:** Drive downloads go to the real downloads folder on Linux, also when it is localised
+  (`XDG_DOWNLOAD_DIR` / `~/.config/user-dirs.dirs`, e.g. `~/Descargas`); before, a missing `~/Downloads` sent files
+  to the app's hidden data folder. `~/Downloads` is created when there is no other. The Spanish dictionary embedded
+  from `public/js/es.js` includes the 16.11 strings.
+
 ## Builds and releases
 
 `.github/workflows/release.yml` builds everything on a `v*` tag, or by hand with optional publishing:

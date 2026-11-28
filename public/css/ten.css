@@ -175,6 +175,16 @@
 .ar-wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
 .ar-top { display: flex; align-items: center; gap: 8px; }
 .ar-game { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #000; user-select: none; min-height: 360px; }
+/* 16.11: phones and tablets play full screen with the on-screen controls (touchpad.js) */
+.ar-wrap.ar-touch { position: fixed; inset: 0; z-index: 60; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); gap: 0; background: #000; }
+.ar-wrap.ar-touch .ar-top { flex: none; min-height: 34px; padding: 2px 8px; } .ar-wrap.ar-touch .ar-top .tiny { display: none; }
+.ar-wrap.ar-touch .ar-game { flex: 1; min-height: 0; border-radius: 0; touch-action: none; }
+.ar-wrap.ar-touch .ar-br { right: 50%; transform: translateX(50%) scale(.82); transform-origin: bottom center; bottom: 4px; align-items: center; pointer-events: none; }
+.ar-wrap.ar-touch .ar-mini { width: 112px; height: 112px; }
+.ar-wrap.ar-touch .ar-rtop { right: auto; left: 104px; top: 54px; font-size: 12px; padding: 4px 8px; }
+.ar-wrap.ar-touch .ar-bl { transform: scale(.82); transform-origin: bottom left; bottom: 4px; left: 8px; pointer-events: none; }
+@media (orientation: portrait) { .ar-wrap.ar-touch::after { content: attr(data-rotate); position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 9; padding: 10px 16px; border-radius: 12px; background: #000c; color: #fff; font-weight: 700; pointer-events: none; animation: arRot 4.5s forwards; } }
+@keyframes arRot { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .ar-cv { display: block; width: 100%; height: 100%; cursor: crosshair; }
 .ar-hud { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000; font-family: system-ui, sans-serif; }
 .ar-score { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 6px 14px; border-radius: 12px; background: #000a; font-size: 14px; }

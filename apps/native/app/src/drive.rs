@@ -89,9 +89,42 @@ fn dirs_download() -> std::path::PathBuf {
     let _ = std::fs::create_dir_all(&d);
     d
 }
+// 17.1: the user's real downloads folder. On Linux it is often localised (~/Descargas, ~/Téléchargements…) and set
+// in ~/.config/user-dirs.dirs; before, only ~/Downloads was tried and files ended up in the app's hidden data folder.
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 fn rfd_download_dir() -> Option<std::path::PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|h| std::path::PathBuf::from(h).join("Downloads")).filter(|p| p.is_dir())
+    let home = std::path::PathBuf::from(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
+    #[cfg(target_os = "linux")]
+    {
+        let xdg = std::env::var_os("XDG_DOWNLOAD_DIR").map(std::path::PathBuf::from).or_else(|| {
+            let cfg = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| home.join(".config"));
+            std::fs::read_to_string(cfg.join("user-dirs.dirs")).ok().and_then(|text| parse_user_dirs(&text, &home))
+        });
+        if let Some(d) = xdg.filter(|d| d.is_dir()) { return Some(d); }
+    }
+    let d = home.join("Downloads");
+    if d.is_dir() { return Some(d); }
+    std::fs::create_dir_all(&d).ok().map(|_| d)
+}
+/// XDG_DOWNLOAD_DIR from the text of user-dirs.dirs ("$HOME/Descargas" → /home/me/Descargas).
+pub fn parse_user_dirs(text: &str, home: &std::path::Path) -> Option<std::path::PathBuf> {
+    let line = text.lines().map(str::trim).find(|l| l.starts_with("XDG_DOWNLOAD_DIR="))?;
+    let v = line["XDG_DOWNLOAD_DIR=".len()..].trim().trim_matches('"');
+    if v.is_empty() { return None; }
+    Some(std::path::PathBuf::from(match v.strip_prefix("$HOME") { Some(rest) => format!("{}{}", home.display(), rest), None => v.to_string() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_user_dirs;
+    use std::path::{Path, PathBuf};
+    #[test]
+    fn localised_downloads_folder() {
+        let text = "# comment\nXDG_DESKTOP_DIR=\"$HOME/Escritorio\"\nXDG_DOWNLOAD_DIR=\"$HOME/Descargas\"\n";
+        assert_eq!(parse_user_dirs(text, Path::new("/home/ana")), Some(PathBuf::from("/home/ana/Descargas")));
+        assert_eq!(parse_user_dirs("XDG_DOWNLOAD_DIR=\"/data/dl\"", Path::new("/home/ana")), Some(PathBuf::from("/data/dl")));
+        assert_eq!(parse_user_dirs("XDG_MUSIC_DIR=\"$HOME/Music\"", Path::new("/home/ana")), None);
+    }
 }
 
 pub fn upload(ctx: &Ctx) {

@@ -590,6 +590,48 @@ competitions** (the Arcade tournaments are score-based and run by Nebulix) and a
     and integral; cup list, joining by dialog, bracket, reporting, confirmation and the winner; 3 pages at 390 px.
   - Full route sweep (95 routes) with 0 issues.
 
+## 3zd. Touch controls, Pixel Studio, Beat Maker, fixes and speed (v16.11.0)
+
+- **Touch controls** (`public/js/touchpad.js`): one module for on-screen gamepads — a floating joystick on the left
+  half, drag-to-look on the right half, round buttons (hold, toggle, "look while held" for fire), sizes that scale with
+  the height of the game area, a button to hide it (remembered), and `immersive()` for full screen on phones (the game
+  area moves to `<body>` while it runs; view transforms would trap a fixed layer). Physical gamepads (Gamepad API)
+  drive the same handlers: left stick / d-pad, right stick to look, buttons by index.
+  - **Arena** (`views/arena.js`, all five modes): WASD from the joystick (sprint at the edge, never in Ops where Shift
+    walks), look, fire, jump, aim, reload (rotates in build mode), crouch, switch weapon (next piece in build mode),
+    build, use (E), heal, buy (Ops), scoreboard and settings; the buttons go through the keyboard handler so every
+    mode keeps its rules. On touch-first devices the match covers the screen, the minimap and HUD shrink, the hints
+    say "tap" and the first touch asks for real full screen.
+  - **Nebula Ops** (Arcade): the same pad (hold to fire, reload, jump, scope, crouch, weapons) and full screen.
+  - **Game Maker** runtime: gamepad support and tap / A to replay after a win (the published games embed it).
+  - **Hub games** (`server/hubshim.js` `VPAD`, both play paths): keyboard-only community games get an optional
+    🎮 pad on touch-first devices — d-pad (arrows or WASD), A = Space, B = Enter, sent as real key events with
+    key, code and keyCode. Apps do not get it.
+- **Pixel Studio** (`#/pixel`, `views/pixel.js`): tools (pencil, erase, fill, line, rectangle, ellipse, eyedropper,
+  move), filled shapes, mirror drawing, brush 1–4, our own 32-colour palette, recent colours, frames (add, duplicate,
+  reorder, delete, 200 max) with onion skin and an animated preview, undo/redo, PNG / sprite sheet / animated GIF
+  export (own GIF89a encoder with LZW, transparency and loop), `.nbxpixel` projects in Drive, image import, a draft
+  kept on the device, keyboard shortcuts. Mouse, pen and touch.
+- **Beat Maker** (`#/beats`, `views/beats.js`): 8 synthesised drum voices + a bass synth (wave, filter, octave),
+  16/32 steps, 4 patterns that can chain, tempo, swing, volume and mute per track, starter beats, a look-ahead
+  scheduler with a playhead, WAV export rendered with OfflineAudioContext (exact timing), `.nbxbeat` projects in
+  Drive, a draft on the device. Touch toggles on tap so scrolling never edits; a mouse can paint.
+- **App identity:** every app of the navigation and of the desktop has a colour pair and a description in
+  `apps-meta.js` (about fifty fell back to one lavender tile, or to grey on the desktop); unknown apps get a lively
+  colour from their name; desktop tiles use both colours. Checked: 89 Nexus apps and 103 desktop tiles, none greyish.
+- **Languages:** the de/fr/it/pt packs were indexes into a regenerated `keys.json`, so almost every string showed
+  the wrong text. Rebuilt from the original key list (production backup) and stored as `{ English: translation }`
+  (keys.json removed); the whole navigation, the app descriptions and everything new is translated.
+- **Mobile layout:** the page title in the top bar now shrinks instead of pushing buttons off screen — almost every
+  page was wider than a phone. All routes fit at 360, 390 px and 844×390.
+- **Speed:** `<link rel="modulepreload">` for the app's static imports and Home (injected by the server), Spanish
+  loaded only for Spanish speakers (preloaded early by `boot.js`), asynchronous de-duplicated compression plus a
+  warm-up after start, a day of caching for `/js/vendor/` and `/vm/`, and the service worker no longer rewrites
+  unchanged files. Cold Home on a slow phone network: Spanish 2.78 → 2.02 s, English 2.74 → 1.90 s (−20 % bytes).
+- **Fixed:** the crystal pickaxe assigned to a read-only three.js property and broke the start of Royale matches;
+  `.gitignore`'s `data/` also hid `public/data/` (a fresh clone could not start); Stripe setup re-ran every 10 minutes
+  with card payments off (16.10.1).
+
 ## 4. Next phases (in order)
 
 Everything in the module table that can be built without the owner's purchases or keys is done (phases 1–24).

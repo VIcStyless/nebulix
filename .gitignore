@@ -12,7 +12,8 @@ apps/native/out/
 *.p12
 *.jks
 *.keystore
-data/
+# the server's data folder (users, sessions…) — only at the top level: public/data/ holds static game data the app needs
+/data/
 uidata/
 secret.key
 # big OS images for the virtual machines: download them with scripts/fetch-vm-images.sh
