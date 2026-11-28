@@ -47,15 +47,29 @@ fn show(ui: &AppWindow, url: &str) {
 }
 
 #[cfg(target_os = "ios")]
-thread_local! { static VIEW: std::cell::RefCell<Option<wry::WebView>> = const { std::cell::RefCell::new(None) }; }
+thread_local! {
+    static VIEW: std::cell::RefCell<Option<wry::WebView>> = const { std::cell::RefCell::new(None) };
+    /// follows the window size (rotation, split view) while the website is shown
+    static FOLLOW: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+}
 
 #[cfg(target_os = "ios")]
 fn show(ui: &AppWindow, url: &str) {
-    let w = ui.window();
-    let handle = match w.window_handle().window_handle() { Ok(h) => h, Err(e) => { ui.global::<Api>().set_error(e.to_string().into()); return; } };
+    use raw_window_handle::HasWindowHandle;
+    if VIEW.with(|x| x.borrow().is_some()) { VIEW.with(|x| if let Some(v) = x.borrow().as_ref() { let _ = v.load_url(url); }); ui.global::<Api>().set_web_open(true); return; }
+    let wh = ui.window().window_handle();
+    let handle = match wh.window_handle() { Ok(h) => h, Err(e) => { ui.global::<Api>().set_error(e.to_string().into()); return; } };
     let made = wry::WebViewBuilder::new().with_url(url).with_user_agent(user_agent()).with_back_forward_navigation_gestures(true).build(&handle);
     match made {
-        Ok(v) => { VIEW.with(|x| *x.borrow_mut() = Some(v)); ui.global::<Api>().set_web_open(true); layout(ui); }
+        Ok(v) => {
+            VIEW.with(|x| *x.borrow_mut() = Some(v));
+            ui.global::<Api>().set_web_open(true);
+            layout(ui);
+            let t = slint::Timer::default();
+            let w = ui.as_weak();
+            t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(400), move || { if let Some(ui) = w.upgrade() { layout(&ui); } });
+            FOLLOW.with(|x| *x.borrow_mut() = Some(t));
+        }
         Err(e) => ui.global::<Api>().set_error(e.to_string().into()),
     }
 }
@@ -81,7 +95,7 @@ fn show(ui: &AppWindow, url: &str) {
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn close(ui: &AppWindow) {
     #[cfg(target_os = "ios")]
-    VIEW.with(|x| *x.borrow_mut() = None);
+    { FOLLOW.with(|x| *x.borrow_mut() = None); VIEW.with(|x| *x.borrow_mut() = None); }
     #[cfg(target_os = "android")]
     let _ = android::call("hide", None);
     ui.global::<Api>().set_web_open(false);

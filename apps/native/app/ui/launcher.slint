@@ -54,38 +54,32 @@ export component LauncherPage inherits Rectangle {
                 Text { text: "Nebulix"; font-size: 32px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
             }
             Text { text: @tr("How do you want to open Nebulix?"); color: Theme.muted; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
-            if !narrow: HorizontalLayout {
-                alignment: center;
-                spacing: 14px;
-                Rectangle { horizontal-stretch: 1; }
-                HorizontalLayout {
-                    spacing: 14px;
-                    width: min(root.width - 80px, 820px);
-                    ModeCard {
-                    horizontal-stretch: 1;
+            if !narrow: Rectangle {
+                property <length> w: min(root.width - 80px, 820px);
+                height: max(m1.min-height, m2.min-height);
+                m1 := ModeCard {
+                    x: (parent.width - parent.w) / 2; width: (parent.w - 14px) / 2; height: parent.height;
                     title: @tr("Native app");
-                    about: @tr("A real native port, faster and lighter: end-to-end encrypted messages, Drive, wallet, local virtual machines and the Android Emulator on this device. Sections not ported yet open the exact website inside the app.");
+                    about: @tr("A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app.");
                     foot: @tr("{} native sections", Api.native-count);
                     icon: WebIcons.get("bolt"); c1: #7c5cff; c2: #22d3ee;
                     clicked => { Api.choose-mode("native", root.remember); }
                 }
-                    ModeCard {
-                    horizontal-stretch: 1;
+                m2 := ModeCard {
+                    x: m1.x + m1.width + 14px; width: m1.width; height: parent.height;
                     title: @tr("Exact website");
                     about: @tr("The whole Nebulix website exactly as in the browser, with every section, inside the app. You stay signed in.");
                     foot: @tr("{} sections", Api.app-count);
                     icon: WebIcons.get("globe"); c1: #0ea5e9; c2: #6366f1;
                     clicked => { Api.choose-mode("web", root.remember); }
                 }
-                }
-                Rectangle { horizontal-stretch: 1; }
             }
             if narrow: VerticalLayout {
                 spacing: 12px;
                 ModeCard {
                     horizontal-stretch: 1;
                     title: @tr("Native app");
-                    about: @tr("A real native port, faster and lighter: end-to-end encrypted messages, Drive, wallet, local virtual machines and the Android Emulator on this device. Sections not ported yet open the exact website inside the app.");
+                    about: @tr("A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app.");
                     foot: @tr("{} native sections", Api.native-count);
                     icon: WebIcons.get("bolt"); c1: #7c5cff; c2: #22d3ee;
                     clicked => { Api.choose-mode("native", root.remember); }

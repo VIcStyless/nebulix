@@ -80,7 +80,7 @@ pub fn set_start_mode(ui: &AppWindow, mode: &str) {
 /// A tile of the catalog: its native screen when there is one, else the website at that section.
 pub fn open_app(ctx: &Ctx, ui: &AppWindow, route: &str) {
     match native_page(route) {
-        Some(p) => { let api = ui.global::<Api>(); api.set_page(p); crate::ports::opened(ctx, ui, p); }
+        Some(p) => { ui.global::<Api>().set_page(p); if crate::ports::page_for(route).is_some() { crate::ports::open(ctx, ui, route); } }
         None => crate::web::open(ctx, route.to_string()),
     }
 }

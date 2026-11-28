@@ -502,8 +502,8 @@ msgstr "¿Cómo quieres abrir Nebulix?"
 msgid "Native app"
 msgstr "App nativa"
 
-msgid "A real native port, faster and lighter: end-to-end encrypted messages, Drive, wallet, local virtual machines and the Android Emulator on this device. Sections not ported yet open the exact website inside the app."
-msgstr "Un port nativo de verdad, más rápido y ligero: mensajes cifrados de extremo a extremo, Drive, monedero, máquinas virtuales locales y el emulador de Android en este dispositivo. Las secciones que aún no están portadas abren la web exacta dentro de la app."
+msgid "A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app."
+msgstr "Un port nativo de verdad, más rápido y ligero: mensajes cifrados, Drive, monedero, tienda, temporada, foro, notas, calendario, la palabra del día y más, además de máquinas virtuales locales y el emulador de Android en ordenadores. Las secciones que aún no están portadas abren la web exacta dentro de la app."
 
 msgid "{} native sections"
 msgstr "{} secciones nativas"
@@ -564,3 +564,6 @@ msgstr "Apps"
 
 msgid "Open on the web"
 msgstr "Abrir en la web"
+
+msgid "Loading…"
+msgstr "Cargando…"

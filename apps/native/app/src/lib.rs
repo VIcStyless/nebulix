@@ -94,6 +94,11 @@ fn wire(ctx: &Ctx, ui: &AppWindow) {
     on!(api, ctx, on_web_back, |c| if let Some(ui) = c.ui.upgrade() { web::back(&ui) });
     on!(api, ctx, on_open_app, |c, route| if let Some(ui) = c.ui.upgrade() { launcher::open_app(c, &ui, &route) });
     on!(api, ctx, on_filter_apps, |c, q| if let Some(ui) = c.ui.upgrade() { launcher::paint(&ui, &q) });
+    // native ports of website sections (ui/sections.slint, src/ports.rs)
+    let sec = ui.global::<Sec>();
+    on!(sec, ctx, on_action, |c, block, act| ports::action(c, block.into(), act.into()));
+    sec.on_field(|block, f, v| ports::field(&block, &f, &v));
+    on!(sec, ctx, on_reload, |c| ports::load(c));
     // wallet
     on!(api, ctx, on_transfer, |c, to, amount, note| app::transfer(c, to.into(), amount.into(), note.into()));
     // settings

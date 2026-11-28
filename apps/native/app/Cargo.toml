@@ -37,6 +37,7 @@ png = "0.17"
 [target.'cfg(target_os = "ios")'.dependencies]
 # "Web" mode on iPhone/iPad: WKWebView placed inside the app window
 wry = "0.58"
+raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "renderer-femtovg"] }

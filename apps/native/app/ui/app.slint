@@ -10,8 +10,9 @@ import { VmsPage } from "vms.slint";
 import { AndroidPage } from "android.slint";
 import { LauncherPage, AppsPage, WebBar } from "launcher.slint";
 import { WebIcons } from "webicons.slint";
+import { SectionPage, Sec } from "sections.slint";
 
-export { Api, Theme, WebIcons }
+export { Api, Theme, WebIcons, Sec }
 
 component SettingsPage inherits Rectangle {
     in property <bool> narrow;
@@ -119,7 +120,7 @@ export component AppWindow inherits Window {
                         Text { text: "Nebulix"; font-size: 20px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
                     }
                     NavItem { label: @tr("Home"); icon: Icons.home; active: Api.page == 0; badge: Api.unread-notices; clicked => { Api.page = 0; } }
-                    NavItem { label: @tr("All apps"); icon: WebIcons.get("grid"); active: Api.page == 8; clicked => { Api.page = 8; } }
+                    NavItem { label: @tr("All apps"); icon: WebIcons.get("grid"); active: Api.page == 8 || Api.page == 9; clicked => { Api.page = 8; } }
                     NavItem { label: @tr("Messages"); icon: Icons.mail; active: Api.page == 1; badge: Api.unread-dms; clicked => { Api.page = 1; } }
                     NavItem { label: @tr("Friends"); icon: Icons.users; active: Api.page == 2; clicked => { Api.page = 2; } }
                     NavItem { label: @tr("Drive"); icon: Icons.folder; active: Api.page == 3; clicked => { Api.page = 3; } }
@@ -149,6 +150,7 @@ export component AppWindow inherits Window {
                 if Api.page == 6: AndroidPage { narrow: false; }
                 if Api.page == 7: SettingsPage { narrow: false; }
                 if Api.page == 8: AppsPage { narrow: false; }
+                if Api.page == 9: SectionPage { narrow: false; }
             }
         }
         if narrow: VerticalLayout {
@@ -163,6 +165,7 @@ export component AppWindow inherits Window {
                 if Api.page == 6: AndroidPage { narrow: true; }
                 if Api.page == 7: SettingsPage { narrow: true; }
                 if Api.page == 8: AppsPage { narrow: true; }
+                if Api.page == 9: SectionPage { narrow: true; }
             }
             Rectangle {
                 height: 62px;
@@ -173,9 +176,9 @@ export component AppWindow inherits Window {
                     NavItem { compact: true; label: @tr("Home"); icon: Icons.home; active: Api.page == 0; badge: Api.unread-notices; clicked => { Api.page = 0; } }
                     NavItem { compact: true; label: @tr("Messages"); icon: Icons.mail; active: Api.page == 1; badge: Api.unread-dms; clicked => { Api.page = 1; } }
                     NavItem { compact: true; label: @tr("Friends"); icon: Icons.users; active: Api.page == 2; clicked => { Api.page = 2; } }
-                    NavItem { compact: true; label: @tr("Apps"); icon: WebIcons.get("grid"); active: Api.page == 8; clicked => { Api.page = 8; } }
+                    NavItem { compact: true; label: @tr("Apps"); icon: WebIcons.get("grid"); active: Api.page == 8 || Api.page == 9; clicked => { Api.page = 8; } }
                     if Api.desktop: NavItem { compact: true; label: "VM"; icon: Icons.monitor; active: Api.page == 5; clicked => { Api.page = 5; } }
-                    NavItem { compact: true; label: @tr("More"); icon: Icons.settings; active: Api.page == 4 || (Api.page >= 6 && Api.page != 8); clicked => { Api.page = Api.page == 7 ? 4 : 7; } }
+                    NavItem { compact: true; label: @tr("More"); icon: Icons.settings; active: Api.page == 4 || (Api.page >= 6 && Api.page < 8); clicked => { Api.page = Api.page == 7 ? 4 : 7; } }
                 }
             }
         }

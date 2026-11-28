@@ -3836,7 +3836,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-app"
-version = "17.1.0"
+version = "17.2.0"
 dependencies = [
  "chrono",
  "jni 0.21.1",
@@ -3846,6 +3846,7 @@ dependencies = [
  "notify-rust",
  "open",
  "png 0.17.16",
+ "raw-window-handle",
  "rfd",
  "serde",
  "serde_json",
@@ -3858,7 +3859,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-core"
-version = "17.1.0"
+version = "17.2.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -3881,7 +3882,7 @@ dependencies = [
 
 [[package]]
 name = "nebulix-local"
-version = "17.1.0"
+version = "17.2.0"
 dependencies = [
  "log",
  "nebulix-core",
