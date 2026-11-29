@@ -19,6 +19,7 @@ export default {
     const TABS = [['overview', 'Overview', 'monitor', overview], ['users', 'Users', 'users', users], ['reports', 'Reports', 'flag', reports], ['content', 'Content', 'layers', content], ['modlog', 'Moderation log', 'clock', modlog]];
     if (isAdmin()) TABS.splice(2, 0, ['coins', 'Coins', 'coins', coinsTab], ['control', 'Control', 'power', controlTab]);
     if (isAdmin()) TABS.push(['ai', 'AI', 'bolt', aiTab], ['groles', 'Community roles', 'shield', groles], ['codes', 'PRO codes', 'gift', codes], ['announce', 'Announce', 'bell', announce], ['system', 'System', 'server', system], ['compute', 'Compute', 'cpu', computeTab]);
+    if (S.me && S.me.role === 'owner') TABS.push(['signin', 'Sign-in with Google / GitHub', 'key', signinTab]);
     let cleanup = null, token = 0;
     const body = h('div.adm-body');
     const first = TABS.some((x) => x[0] === ctx.params[0]) ? ctx.params[0] : 'overview';
@@ -239,6 +240,49 @@ async function system(box) {
 }
 
 // ----- AI: connect Nova to Claude (API key) or a local Ollama model -----
+// Owner: the Google / GitHub OAuth apps used by "Continue with Google / GitHub". Saved on the server (they win over the
+// GOOGLE_/GITHUB_CLIENT_ID/_SECRET environment variables); the secret is never sent back, only a masked hint.
+const OAUTH_INFO = {
+  google: { name: 'Google', console: 'https://console.cloud.google.com/apis/credentials', idPh: '1234567890-abc.apps.googleusercontent.com',
+    steps: ['Open Google Cloud → APIs & Services → OAuth consent screen: choose External, fill in the app name and support email, add the scopes openid, email and profile, and publish it.', 'Go to Credentials → Create credentials → OAuth client ID → Web application.', 'Under Authorized redirect URIs, paste the callback URL shown here.', 'Copy the client ID and client secret into the boxes below and save.'] },
+  github: { name: 'GitHub', console: 'https://github.com/settings/applications/new', idPh: 'Ov23li…',
+    steps: ['Open GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.', 'Homepage URL: the address of Nebulix. Authorization callback URL: paste the callback URL shown here.', 'Register the app, copy the client ID and generate a client secret.', 'Paste both into the boxes below and save.'] },
+};
+async function signinTab(box) {
+  let st = await api.get('/api/admin/oauth');
+  const paint = () => mount(box, h('div.col', { style: 'gap:14px' },
+    h('p.small.muted', t('Let people sign in with their Google or GitHub account. Create an OAuth app with each provider, paste its keys here and the buttons appear on the sign-in screen.')),
+    st.providers.map((p) => {
+      const I = OAUTH_INFO[p.id];
+      const idIn = h('input.input', { value: p.clientId || '', placeholder: I.idPh, spellcheck: 'false', autocomplete: 'off' });
+      const secIn = h('input.input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: p.secretSet ? t('Saved ({m}) · paste a new one to replace it', { m: p.secretMasked }) : t('Client secret') });
+      const out = h('div.small');
+      const save = (e) => busy(e.currentTarget, async () => {
+        try { st = await api.put('/api/admin/oauth', { provider: p.id, clientId: idIn.value.trim(), secret: secIn.value.trim() || undefined }); toast(t('{p} sign-in saved', { p: I.name }), 'good'); paint(); } catch (ex) { toastErr(ex); }
+      });
+      const test = (e) => busy(e.currentTarget, async () => {
+        try { const r = await api.post('/api/admin/oauth/test', { provider: p.id }); out.className = 'small ' + (r.ok ? 'ok' : 'error'); out.textContent = t(r.message); } catch (ex) { out.className = 'small error'; out.textContent = ex.message; }
+      });
+      const remove = async () => {
+        if (!(await confirmBox(t('Remove the {p} keys? The button disappears from the sign-in screen. Linked accounts keep their link.', { p: I.name }), { danger: true }))) return;
+        try { st = await api.put('/api/admin/oauth', { provider: p.id, clear: true }); paint(); } catch (ex) { toastErr(ex); }
+      };
+      const status = p.on ? h('span.pill.good', icon('check', 12), ' ', t('On')) : h('span.pill.muted', t('Off'));
+      return h('section.card',
+        h('h3', icon(p.id === 'github' ? 'branch' : 'globe', 18), ' ', I.name, ' ', status, p.from === 'env' ? h('span.pill.muted', { style: 'margin-left:6px' }, t('from the server environment')) : null),
+        h('ol.small', { style: 'margin:6px 0 10px 18px;line-height:1.6' }, I.steps.map((x) => h('li', t(x)))),
+        h('div.row.wrap', { style: 'gap:8px;margin-bottom:10px' }, h('a.btn.sm', { href: I.console, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 14), t('Open {p}', { p: I.name }))),
+        field(t('Callback URL (paste it in the provider app)'), h('div.row', { style: 'gap:8px' }, h('input.input', { value: p.callback, readOnly: true, style: 'flex:1;font-family:var(--mono)' }), copyBtn(p.callback))),
+        field(t('Client ID'), idIn), field(t('Client secret'), secIn),
+        h('div.row.wrap', { style: 'gap:8px;margin-top:10px' },
+          h('button.btn.primary', { onClick: save }, t('Save')),
+          p.secretSet ? h('button.btn', { onClick: test }, t('Test')) : null,
+          p.from === 'admin' ? h('button.btn.ghost', { onClick: remove }, t('Remove')) : null),
+        out);
+    })));
+  paint();
+}
+
 async function aiTab(box) {
   let s = await api.get('/api/admin/ai');
   const NAMES = { auto: t('Automatic'), free: t('Free online AI (no key)'), anthropic: 'Claude (Anthropic)', ollama: t('Local AI (Ollama)'), openai: t('Free or paid API with a key (Groq, Gemini, OpenRouter…)'), local: t('Built-in helper only') };

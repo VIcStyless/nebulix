@@ -34,7 +34,13 @@ Callback URLs (replace the domain if `APP_ORIGIN` is different):
 scopes `openid`, `email`, `profile`; publish it) → *Credentials* → *Create credentials* → *OAuth client ID* → Web
 application, *Authorized redirect URIs* as above.
 
-Then set the secrets (Fly restarts the app):
+Then paste the client ID and secret in **Admin → Sign-in with Google / GitHub** (owner only). The tab shows the exact
+callback URL to copy, the steps for each provider, and a **Test** button that asks the provider whether the ID and
+secret are right (a made-up code must fail as "bad code", not as "bad client"). Keys saved there are stored in the
+server's settings (`meta.oauth`), win over the environment and take effect at once, without a restart; the secret is
+never sent back to the browser, only a masked hint.
+
+Environment variables still work (they are used when nothing is saved in the panel):
 
 ```bash
 flyctl secrets set -a nebulix GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=… GITHUB_CLIENT_ID=… GITHUB_CLIENT_SECRET=…

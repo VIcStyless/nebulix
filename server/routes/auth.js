@@ -159,7 +159,9 @@ const OAUTH = {
   google: { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'openid email profile', pkce: true },
   github: { auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', scope: 'read:user user:email', pkce: false },
 };
-const oauthOn = (p) => !!(OAUTH[p] && cfg.oauth && cfg.oauth[p] && cfg.oauth[p].id && cfg.oauth[p].secret);
+// credentials: the admin panel (S.meta.oauth, owner only) wins over GOOGLE_/GITHUB_CLIENT_ID/_SECRET in the environment
+const oauthCfg = (p) => { const m = (S.meta && S.meta.oauth && S.meta.oauth[p]) || {}; const e = (cfg.oauth && cfg.oauth[p]) || {}; return { id: m.id || e.id || '', secret: m.secret || e.secret || '', from: m.id ? 'admin' : e.id ? 'env' : null }; };
+const oauthOn = (p) => { if (!OAUTH[p]) return false; const o = oauthCfg(p); return !!(o.id && o.secret); };
 const OCOOKIE = () => (cfg.secureCookies ? '__Host-nx_oauth' : 'nx_oauth');
 const OAUTH_2FA = new Map(); /* sha256(token) → { uid, exp } */
 const b64u = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -168,7 +170,7 @@ const openO = (s) => { const [v, sig] = String(s || '').split('.'); if (!v || !s
 function addCookie(c, str) { const prev = c.res.getHeader('Set-Cookie'); c.res.setHeader('Set-Cookie', [].concat(prev || [], str)); }
 function backTo(c, hash) { c.res.writeHead(302, { Location: '/#/' + hash, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end(); }
 async function oauthProfile(p, code, verifier) {
-  const o = cfg.oauth[p]; const redirect = `${cfg.appOrigin}/api/oauth/${p}/callback`;
+  const o = oauthCfg(p); const redirect = `${cfg.appOrigin}/api/oauth/${p}/callback`;
   const form = new URLSearchParams({ client_id: o.id, client_secret: o.secret, code, redirect_uri: redirect, grant_type: 'authorization_code' });
   if (OAUTH[p].pkce) form.set('code_verifier', verifier);
   const tr = await fetch(OAUTH[p].token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form, signal: AbortSignal.timeout(10000) });
@@ -438,7 +440,7 @@ module.exports = function register(r) {
     const state = rid(24); const verifier = rid(48);
     const to = /^[\w\-/?=&.%]{0,120}$/.test(String(c.query.to || '')) ? String(c.query.to || '') : '';
     addCookie(c, cookieStr(OCOOKIE(), sealO({ s: state, p, m: mode, v: verifier, to, b: back, u: mode === 'link' ? c.user.id : '', exp: now() + 600000 }), { maxAge: 600, secure: cfg.secureCookies }));
-    const q = new URLSearchParams({ client_id: cfg.oauth[p].id, redirect_uri: `${cfg.appOrigin}/api/oauth/${p}/callback`, response_type: 'code', scope: OAUTH[p].scope, state });
+    const q = new URLSearchParams({ client_id: oauthCfg(p).id, redirect_uri: `${cfg.appOrigin}/api/oauth/${p}/callback`, response_type: 'code', scope: OAUTH[p].scope, state });
     if (OAUTH[p].pkce) { q.set('code_challenge', b64u(crypto.createHash('sha256').update(verifier).digest())); q.set('code_challenge_method', 'S256'); q.set('prompt', 'select_account'); }
     if (p === 'github') q.set('allow_signup', 'true');
     c.res.writeHead(302, { Location: OAUTH[p].auth + '?' + q.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end();
@@ -515,6 +517,42 @@ module.exports = function register(r) {
     if (!/^s1\$/.test(u.pass || '') && !others) throw new HttpError(400, 'last_login', 'Set a password first, or you could not sign in any more');
     const o = Object.assign({}, u.oauth); delete o[p]; u.oauth = o; S.store.touch('users'); audit('oauth_unlink', u.id, p);
     return { ok: true, user: selfUser(u) };
+  });
+
+  // ----- owner: Google / GitHub sign-in credentials from the admin panel -----
+  const omask = (k) => (k ? k.slice(0, 4) + '…' + k.slice(-4) : '');
+  const oauthView = () => ({ providers: Object.keys(OAUTH).map((p) => { const o = oauthCfg(p); return { id: p, clientId: o.id, secretSet: !!o.secret, secretMasked: omask(o.secret), from: o.from, on: oauthOn(p), callback: `${cfg.appOrigin}/api/oauth/${p}/callback`, origin: cfg.appOrigin }; }) });
+  r.get('/api/admin/oauth', { auth: true, role: 'owner' }, async () => oauthView());
+  r.put('/api/admin/oauth', { auth: true, role: 'owner', limit: [30, 600000, 'user'] }, async (c) => {
+    const p = String(c.body.provider || ''); if (!OAUTH[p]) throw new HttpError(400, 'bad_provider', 'Unknown provider');
+    const all = Object.assign({}, S.meta.oauth || {}); const cur = Object.assign({}, all[p] || {});
+    if (c.body.clear) delete all[p];
+    else {
+      const id = c.body.clientId !== undefined ? String(c.body.clientId || '').trim() : cur.id || '';
+      const secret = c.body.secret ? String(c.body.secret).trim() : cur.secret || '';
+      if (p === 'google' && id && !/^[\w.-]{3,200}\.apps\.googleusercontent\.com$/.test(id)) throw new HttpError(400, 'bad_id', 'A Google client ID ends with .apps.googleusercontent.com');
+      if (p === 'github' && id && !/^[A-Za-z0-9._-]{10,80}$/.test(id)) throw new HttpError(400, 'bad_id', 'That does not look like a GitHub client ID');
+      if (secret && !/^[A-Za-z0-9._-]{10,200}$/.test(secret)) throw new HttpError(400, 'bad_secret', 'That does not look like a client secret');
+      if (!id || !secret) throw new HttpError(400, 'missing', 'Enter both the client ID and the client secret');
+      all[p] = { id, secret, at: now(), by: c.user.id };
+    }
+    S.meta.oauth = all; S.store.touch('meta'); audit('oauth.settings', c.user.id, p + (c.body.clear ? ' removed' : ' set'));
+    return oauthView();
+  });
+  // checks the credentials with the provider: a made-up code must fail as "bad code", not as "bad client"
+  r.post('/api/admin/oauth/test', { auth: true, role: 'owner', limit: [20, 600000, 'user'] }, async (c) => {
+    const p = String(c.body.provider || ''); if (!OAUTH[p]) throw new HttpError(400, 'bad_provider', 'Unknown provider');
+    const o = oauthCfg(p); if (!o.id || !o.secret) throw new HttpError(400, 'missing', 'Save the client ID and secret first');
+    const form = new URLSearchParams({ client_id: o.id, client_secret: o.secret, code: 'nebulix-credential-check', redirect_uri: `${cfg.appOrigin}/api/oauth/${p}/callback`, grant_type: 'authorization_code' });
+    if (OAUTH[p].pkce) form.set('code_verifier', rid(48));
+    let j = {};
+    try { const r2 = await fetch(OAUTH[p].token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form, signal: AbortSignal.timeout(10000) }); j = await r2.json().catch(() => ({})); }
+    catch (e) { throw new HttpError(502, 'unreachable', 'Could not reach ' + (p === 'google' ? 'Google' : 'GitHub') + ': ' + e.message); }
+    const err = String(j.error || '');
+    if (/invalid_client|incorrect_client_credentials|unauthorized_client|^not found$/i.test(err)) return { ok: false, message: 'The client ID or secret is wrong' }; /* GitHub answers "Not Found" for an unknown client ID */
+    if (/redirect_uri_mismatch/.test(err)) return { ok: false, message: 'The callback URL is not registered in the provider app' };
+    if (/invalid_grant|bad_verification_code/.test(err)) return { ok: true, message: 'The credentials are valid' };
+    return { ok: false, message: 'Unexpected answer: ' + (err || 'none') };
   });
 
   // ----- alt accounts -----
