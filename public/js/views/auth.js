@@ -70,6 +70,24 @@ const FEATURES = [
   ['upload', 'Nebulix Hub', 'Share videos, games and apps'], ['users', 'Community', 'Servers, roles, voice, encrypted DMs'],
 ];
 
+// Sign in with Google / GitHub: the server runs the OAuth flow (/api/oauth/<p>/start) and comes back signed in.
+const BRAND = {
+  google: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>',
+  github: '<svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
+};
+const svgEl = (s) => { const tp = document.createElement('template'); tp.innerHTML = s; return tp.content.firstChild; };
+export function oauthButtons() {
+  const on = (S.cfg && S.cfg.oauth) || {};
+  const list = [['google', 'Continue with Google'], ['github', 'Continue with GitHub']].filter(([p]) => on[p]);
+  if (!list.length) return null;
+  return h('div.col.oauth-box', { style: 'gap:8px' },
+    list.map(([p, label]) => h('a.btn.lg.block.oauth-btn.oauth-' + p, { href: '/api/oauth/' + p + '/start', rel: 'nofollow' }, svgEl(BRAND[p]), h('span', t(label)))),
+    h('div.oauth-or', h('span', t('or'))));
+}
+export const OAUTH_ERR = { off: 'Sign-in with this account is not set up on this server', cancelled: 'Sign-in was cancelled', state: 'The sign-in expired. Try again.', provider: 'Could not connect with that account. Try again.',
+  taken: 'That account is already linked to another Nebulix user', unverified: 'A Nebulix account with that email has not confirmed it yet. Log in with your password and confirm your email first.',
+  closed: 'Sign-ups are closed', banned: 'This account is suspended', mirror: 'Link accounts from the main Nebulix address' };
+
 export function renderAuth(root, onDone0, init) {
   // animated 3D space behind the sign-in screen (stopped as soon as you are in)
   import('../bg3d.js').then((m) => { if (!root.isConnected) return; m.startBg3d('space3d', ['#07061a', '#7c3aed', '#22d3ee'], 0.6); page.classList.add('has3d'); }).catch(() => {});
@@ -105,6 +123,7 @@ export function renderAuth(root, onDone0, init) {
         } catch (ex) { err.textContent = ex.message; sfx.lose(); }
       }); } },
       h('h2', t('Welcome back')), h('p.muted.small', { style: 'margin-top:-6px' }, t('Log in to continue where you left off.')),
+      st.oerr ? h('div.error', { role: 'alert' }, st.oerr) : null, oauthButtons(),
       h('div.field', h('label', { for: 'l-id' }, t('Username or email')), id), pw.el,
       h('div.row', h('button.btn.ghost.sm', { type: 'button', onClick: () => swap('forgot') }, t('Forgot password?'))),
       err, btn,
@@ -137,6 +156,7 @@ export function renderAuth(root, onDone0, init) {
       h('h2', t('Create your account')),
       S.cfg && S.cfg.canMail === false ? null : h('div.pill.accent', { style: 'align-self:flex-start' }, icon('gift', 13), t('Verify your email and get 50 coins + a Verified badge')),
       open ? null : h('div.error', t('Sign-ups are closed')),
+      open ? oauthButtons() : null,
       h('div.field', h('label', { for: 's-user' }, t('Username')), user), S.cfg && S.cfg.canMail === false ? null : h('div.field', h('label', { for: 's-mail' }, t('Email'), ' ', h('span.muted', '(' + t('optional') + ')')), mail, h('div.hint', t('Optional. With an email you can recover your password, and confirming it earns the reward.'))), pw.el,
       h('label.row.small', { style: 'cursor:pointer;align-items:flex-start' }, age, h('span', t('I am 13 or older and I will follow the community rules (be kind, no cheating, no abuse).'))),
       err, btn,
@@ -219,7 +239,11 @@ export function renderAuth(root, onDone0, init) {
     const btn = h('button.btn.primary.lg.block', { type: 'submit' }, t('Verify'));
     const send = () => busy(btn, async () => {
       err.textContent = '';
-      try { await api.post('/api/auth/login', { id: st.lid, password: st.lpw, code: code.value.trim() }, { quiet: true }); st.lpw = ''; sfx.win(); done(); }
+      try {
+        if (st.otok) await api.post('/api/oauth/2fa', { t: st.otok, code: code.value.trim() }, { quiet: true });
+        else await api.post('/api/auth/login', { id: st.lid, password: st.lpw, code: code.value.trim() }, { quiet: true });
+        st.lpw = ''; st.otok = ''; sfx.win(); done();
+      }
       catch (ex) { err.textContent = ex.message; sfx.lose(); code.select(); }
     });
     code.addEventListener('input', () => { if (/^\d{6}$/.test(code.value.trim())) send(); });

@@ -97,7 +97,7 @@ function setCookies(c, active, alts) {
   const out = [];
   if (active !== undefined) out.push(cookieStr(COOKIE(), active || '', { maxAge: active ? 30 * 86400 : 0, secure: cfg.secureCookies }));
   if (alts !== undefined) out.push(cookieStr(ALTS(), alts.join('.'), { maxAge: alts.length ? 30 * 86400 : 0, secure: cfg.secureCookies }));
-  c.res.setHeader('Set-Cookie', out);
+  addCookie(c, out); /* keeps cookies set earlier in the same response (the OAuth state cookie being cleared) */
 }
 function createSession(c, u) {
   const token = rid(32);
@@ -148,6 +148,54 @@ function onVerified(u, req) {
   try { require('../progress').checkAchievements(u); } catch {}
 }
 
+
+// ----- Sign in with Google / GitHub (OAuth 2.0 authorization code; PKCE for Google) -----
+// /api/oauth/<p>/start sets a short signed cookie (state, PKCE verifier, mode, where to go) and sends the browser to the
+// provider; /api/oauth/<p>/callback checks that cookie, exchanges the code on the server and reads the profile.
+// An account is found by its linked provider id; a verified provider email also links to a Nebulix account whose own
+// email is verified (never to an unverified one, which anybody could have typed). Otherwise a new account is created.
+// Accounts with two-step verification still need their code (/api/oauth/2fa).
+const OAUTH = {
+  google: { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'openid email profile', pkce: true },
+  github: { auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', scope: 'read:user user:email', pkce: false },
+};
+const oauthOn = (p) => !!(OAUTH[p] && cfg.oauth && cfg.oauth[p] && cfg.oauth[p].id && cfg.oauth[p].secret);
+const OCOOKIE = () => (cfg.secureCookies ? '__Host-nx_oauth' : 'nx_oauth');
+const OAUTH_2FA = new Map(); /* sha256(token) → { uid, exp } */
+const b64u = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sealO = (o) => { const v = b64u(JSON.stringify(o)); return v + '.' + hmac(cfg.secret, 'oauth:' + v); };
+const openO = (s) => { const [v, sig] = String(s || '').split('.'); if (!v || !sig || !safeEqual(sig, hmac(cfg.secret, 'oauth:' + v))) return null; try { return JSON.parse(Buffer.from(v.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { return null; } };
+function addCookie(c, str) { const prev = c.res.getHeader('Set-Cookie'); c.res.setHeader('Set-Cookie', [].concat(prev || [], str)); }
+function backTo(c, hash) { c.res.writeHead(302, { Location: '/#/' + hash, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end(); }
+async function oauthProfile(p, code, verifier) {
+  const o = cfg.oauth[p]; const redirect = `${cfg.appOrigin}/api/oauth/${p}/callback`;
+  const form = new URLSearchParams({ client_id: o.id, client_secret: o.secret, code, redirect_uri: redirect, grant_type: 'authorization_code' });
+  if (OAUTH[p].pkce) form.set('code_verifier', verifier);
+  const tr = await fetch(OAUTH[p].token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form, signal: AbortSignal.timeout(10000) });
+  const tok = await tr.json().catch(() => ({}));
+  if (!tr.ok || !tok.access_token) throw new Error('token exchange failed: ' + (tok.error || tr.status));
+  const H = { Authorization: 'Bearer ' + tok.access_token, Accept: 'application/json', 'User-Agent': 'Nebulix' };
+  if (p === 'google') {
+    const u = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: H, signal: AbortSignal.timeout(10000) })).json();
+    if (!u.sub) throw new Error('no Google profile');
+    return { id: String(u.sub), email: u.email_verified ? String(u.email || '').toLowerCase() : '', name: String(u.name || u.given_name || ''), login: String(u.email || '').split('@')[0] };
+  }
+  const u = await (await fetch('https://api.github.com/user', { headers: H, signal: AbortSignal.timeout(10000) })).json();
+  if (!u.id) throw new Error('no GitHub profile');
+  let email = '';
+  try { const list = await (await fetch('https://api.github.com/user/emails', { headers: H, signal: AbortSignal.timeout(10000) })).json(); const m = Array.isArray(list) && list.find((e) => e.primary && e.verified); if (m) email = String(m.email).toLowerCase(); } catch {}
+  return { id: String(u.id), email, name: String(u.name || ''), login: String(u.login || '') };
+}
+function freeUsername(prov) {
+  let base = String(prov.login || prov.name || 'user').normalize('NFKD').replace(/[^\w]/g, '').slice(0, 16);
+  if (base.length < 3) base = (base + 'user').slice(0, 16);
+  for (let i = 0; i < 200; i++) {
+    const n = i ? (base.slice(0, 20 - String(i).length) + i) : base;
+    if (V.username(n) && !RESERVED.has(n.toLowerCase()) && !S.byName.has(n.toLowerCase())) return n;
+  }
+  return 'user' + rid(6).replace(/[^\w]/g, '').slice(0, 10);
+}
+
 module.exports = function register(r) {
   const loginIp = new Limiter(30, 600000); const loginId = new Limiter(8, 600000);
 
@@ -158,7 +206,7 @@ module.exports = function register(r) {
       config: {
         brand: cfg.brand, creator: cfg.creator, version: cfg.VERSION, proxyOrigin: cfg.proxyOrigin, appOrigin: cfg.appOrigin,
         payments: p.enabled(), proLabels: p.labelsFor(c.user),
-        ai: require('./ai').mode(), mail: mail.mode(), canMail: !noMail(), guestProxy: cfg.allowGuestProxy, signups: cfg.signupsOpen,
+        ai: require('./ai').mode(), mail: mail.mode(), oauth: { google: oauthOn('google'), github: oauthOn('github') }, canMail: !noMail(), guestProxy: cfg.allowGuestProxy, signups: cfg.signupsOpen,
         fairNote: true, gamesDomain: !!cfg.gamesOrigin, gamesOrigin: cfg.gamesOrigin, lockdown: !!(S.meta && S.meta.lockdown && S.meta.lockdown.on),
       },
     };
@@ -314,6 +362,7 @@ module.exports = function register(r) {
   r.post('/api/auth/2fa/setup', { auth: true, limit: [10, 3600000, 'user'] }, async (c) => {
     const u = c.user;
     if (u.tfa && u.tfa.on) throw new HttpError(400, 'tfa_on', 'Two-step verification is already on');
+    if (!/^s1\$/.test(u.pass || '')) throw new HttpError(400, 'no_password', 'Set a password first (Settings → Security)'); /* Google/GitHub-only account */
     if (!(await checkPw(String(c.body.password || ''), u.pass))) throw new HttpError(403, 'bad_password', 'Wrong password');
     const secret = totp.newSecret(); u.tfa = { on: false, pend: totp.seal(secret) }; S.store.touch('users');
     return { secret, uri: totp.uri(u.username, secret) };
@@ -331,6 +380,7 @@ module.exports = function register(r) {
   r.post('/api/auth/2fa/disable', { auth: true, limit: [10, 600000, 'user'] }, async (c) => {
     const u = c.user;
     if (!u.tfa || !u.tfa.on) throw new HttpError(400, 'bad_request', 'Two-step verification is not on');
+    if (!/^s1\$/.test(u.pass || '')) throw new HttpError(400, 'no_password', 'Set a password first (Settings → Security)'); /* Google/GitHub-only account */
     if (!(await checkPw(String(c.body.password || ''), u.pass))) throw new HttpError(403, 'bad_password', 'Wrong password');
     if (!totp.check(u, String(c.body.code || ''))) throw new HttpError(400, 'bad_2fa', 'Wrong verification code');
     delete u.tfa; S.store.touch('users'); audit('tfa_off', u.id, u.username);
@@ -370,6 +420,101 @@ module.exports = function register(r) {
     const u = h && h.exp >= now() ? S.users[h.uid] : null;
     if (u && !u.deleted && !(u.banned && (!u.banned.until || u.banned.until > now()))) createSession(c, u);
     c.res.writeHead(302, { Location: '/' + to, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end();
+  });
+
+  // ----- Sign in with Google / GitHub -----
+  r.get('/api/oauth/:p/start', { limit: [30, 600000] }, async (c) => {
+    const p = c.params.p;
+    if (!oauthOn(p)) return backTo(c, 'oauth?r=error&e=off');
+    // a mirror domain: providers know only the main domain's callback, so the flow runs there and comes back with a
+    // one-time hand-off code (the session cookie belongs to the mirror)
+    const host = String(c.req.headers.host || '').toLowerCase();
+    if (host !== cfg.appHost && cfg.appHosts().includes(host)) {
+      if (c.query.mode === 'link') return backTo(c, 'oauth?r=error&e=mirror');
+      c.res.writeHead(302, { Location: `${cfg.appOrigin}/api/oauth/${p}/start?back=${encodeURIComponent(host)}&to=${encodeURIComponent(String(c.query.to || ''))}`, 'Cache-Control': 'no-store' }); return c.res.end();
+    }
+    const back = cfg.appHosts().includes(String(c.query.back || '').toLowerCase()) && c.query.back !== cfg.appHost ? String(c.query.back).toLowerCase() : '';
+    const mode = c.query.mode === 'link' && c.user ? 'link' : 'login';
+    const state = rid(24); const verifier = rid(48);
+    const to = /^[\w\-/?=&.%]{0,120}$/.test(String(c.query.to || '')) ? String(c.query.to || '') : '';
+    addCookie(c, cookieStr(OCOOKIE(), sealO({ s: state, p, m: mode, v: verifier, to, b: back, u: mode === 'link' ? c.user.id : '', exp: now() + 600000 }), { maxAge: 600, secure: cfg.secureCookies }));
+    const q = new URLSearchParams({ client_id: cfg.oauth[p].id, redirect_uri: `${cfg.appOrigin}/api/oauth/${p}/callback`, response_type: 'code', scope: OAUTH[p].scope, state });
+    if (OAUTH[p].pkce) { q.set('code_challenge', b64u(crypto.createHash('sha256').update(verifier).digest())); q.set('code_challenge_method', 'S256'); q.set('prompt', 'select_account'); }
+    if (p === 'github') q.set('allow_signup', 'true');
+    c.res.writeHead(302, { Location: OAUTH[p].auth + '?' + q.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c.res.end();
+  });
+  r.get('/api/oauth/:p/callback', { limit: [30, 600000] }, async (c) => {
+    const p = c.params.p;
+    const st = openO(parseCookies(c.req.headers.cookie)[OCOOKIE()]);
+    addCookie(c, cookieStr(OCOOKIE(), '', { maxAge: 0, secure: cfg.secureCookies }));
+    const mirror = st && st.b && cfg.appHosts().includes(st.b) ? 'https://' + st.b : '';
+    const backTo = (c2, hash) => { c2.res.writeHead(302, { Location: mirror + '/#/' + hash, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); c2.res.end(); };
+    if (!oauthOn(p)) return backTo(c, 'oauth?r=error&e=off');
+    if (c.query.error) return backTo(c, 'oauth?r=error&e=cancelled');
+    if (!st || st.p !== p || st.exp < now() || !c.query.state || !safeEqual(String(c.query.state), st.s) || !c.query.code) return backTo(c, 'oauth?r=error&e=state');
+    let prov;
+    try { prov = await oauthProfile(p, String(c.query.code), st.v); } catch (e) { console.error('[oauth]', p, e.message); return backTo(c, 'oauth?r=error&e=provider'); }
+    const linked = Object.values(S.users).find((x) => !x.deleted && x.oauth && x.oauth[p] && x.oauth[p].id === prov.id);
+    const info = { id: prov.id, email: prov.email, name: prov.name.slice(0, 60), login: prov.login.slice(0, 60), at: now() };
+    // link to the signed-in account (Settings → Security)
+    if (st.m === 'link') {
+      if (!c.user || c.user.id !== st.u) return backTo(c, 'oauth?r=error&e=state');
+      if (linked && linked.id !== c.user.id) return backTo(c, 'oauth?r=error&e=taken');
+      c.user.oauth = Object.assign({}, c.user.oauth, { [p]: info }); S.store.touch('users'); audit('oauth_link', c.user.id, p);
+      return backTo(c, 'oauth?r=linked&p=' + p);
+    }
+    let u = linked;
+    if (!u && prov.email) {
+      const ex = S.users[S.byEmail.get(prov.email)];
+      if (ex && !ex.deleted) {
+        if (!ex.verified) return backTo(c, 'oauth?r=error&e=unverified');
+        ex.oauth = Object.assign({}, ex.oauth, { [p]: info }); S.store.touch('users'); audit('oauth_link', ex.id, p + ' (email)'); u = ex;
+      }
+    }
+    if (!u) {
+      if (!cfg.signupsOpen) return backTo(c, 'oauth?r=error&e=closed');
+      const lang = ['es', 'pt', 'fr', 'de', 'it'].find((l) => String(c.req.headers['accept-language'] || '').toLowerCase().startsWith(l)) || 'en';
+      const username = freeUsername(prov);
+      u = newUser({ username, email: prov.email, pass: '', lang });
+      u.displayName = (prov.name || username).replace(/\s+/g, ' ').trim().slice(0, 32) || username;
+      u.oauth = { [p]: info };
+      S.users[u.id] = u; S.byName.set(username.toLowerCase(), u.id);
+      if (prov.email) { S.byEmail.set(prov.email, u.id); onVerified(u, c.req); } else { u.verified = true; u.noEmail = true; }
+      S.store.touch('users');
+      try { require('./chat').joinOfficial(u); } catch (e) { console.error('[auth] joinOfficial failed', e.message); }
+      audit('signup_oauth', u.id, u.username + ' · ' + p);
+    }
+    if (u.banned && (!u.banned.until || u.banned.until > now())) return backTo(c, 'oauth?r=error&e=banned');
+    if (u.tfa && u.tfa.on) {
+      const t = rid(32); for (const [k, v] of OAUTH_2FA) if (v.exp < now()) OAUTH_2FA.delete(k);
+      OAUTH_2FA.set(sha256(t), { uid: u.id, exp: now() + 300000 });
+      return backTo(c, 'oauth?r=2fa&t=' + t);
+    }
+    const dest = st.to ? st.to.replace(/^#?\/?/, '') : 'home';
+    if (mirror) { /* sign the mirror in with a one-time hand-off code instead of a cookie for this domain */
+      const code = rid(32); HANDOFF.set(sha256(code), { uid: u.id, exp: now() + 60000 }); noteLogin(c, u, true);
+      c.res.writeHead(302, { Location: `${mirror}/api/auth/handoff?t=${code}&to=${encodeURIComponent('#/' + dest)}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return c.res.end();
+    }
+    createSession(c, u); noteLogin(c, u, true);
+    return backTo(c, dest);
+  });
+  // the second step after Google/GitHub for accounts with two-step verification
+  r.post('/api/oauth/2fa', { limit: [12, 600000] }, async (c) => {
+    const key = sha256(String(c.body.t || '')); const pend = OAUTH_2FA.get(key);
+    const u = pend && pend.exp >= now() ? S.users[pend.uid] : null;
+    if (!u) throw new HttpError(400, 'expired', 'This sign-in expired. Try again.');
+    if (!totp.check(u, String(c.body.code || '').trim())) { noteLogin(c, u, false); throw new HttpError(401, 'bad_2fa', 'Wrong verification code'); }
+    OAUTH_2FA.delete(key); S.store.touch('users');
+    createSession(c, u); noteLogin(c, u, true);
+    return { ok: true, user: selfUser(u) };
+  });
+  r.post('/api/oauth/unlink', { auth: true, limit: [20, 600000, 'user'] }, async (c) => {
+    const p = String(c.body.provider || ''); const u = c.user;
+    if (!u.oauth || !u.oauth[p]) throw new HttpError(404, 'not_linked', 'That account is not linked');
+    const others = Object.keys(u.oauth).filter((x) => x !== p).length;
+    if (!/^s1\$/.test(u.pass || '') && !others) throw new HttpError(400, 'last_login', 'Set a password first, or you could not sign in any more');
+    const o = Object.assign({}, u.oauth); delete o[p]; u.oauth = o; S.store.touch('users'); audit('oauth_unlink', u.id, p);
+    return { ok: true, user: selfUser(u) };
   });
 
   // ----- alt accounts -----
@@ -422,7 +567,8 @@ module.exports = function register(r) {
 
   r.post('/api/auth/password', { auth: true, limit: [10, 600000, 'user'] }, async (c) => {
     const { current, next } = c.body;
-    if (!(await checkPw(String(current || ''), c.user.pass))) throw new HttpError(403, 'bad_password', 'Current password is wrong');
+    const hasPw = /^s1\$/.test(c.user.pass || ''); /* Google/GitHub-only accounts set their first password without one */
+    if (hasPw && !(await checkPw(String(current || ''), c.user.pass))) throw new HttpError(403, 'bad_password', 'Current password is wrong');
     if (!V.password(next) || WEAK.has(String(next).toLowerCase())) throw new HttpError(400, 'bad_password', 'Choose a stronger password (8+ characters)');
     c.user.pass = await hashPw(next);
     revokeUserSessions(c.user.id, c.sh);
@@ -456,7 +602,8 @@ module.exports = function register(r) {
 
   r.post('/api/auth/delete', { auth: true, limit: [5, 3600000, 'user'] }, async (c) => {
     const u = c.user;
-    if (!(await checkPw(String(c.body.password || ''), u.pass))) throw new HttpError(403, 'bad_password', 'Wrong password');
+    if (/^s1\$/.test(u.pass || '')) { if (!(await checkPw(String(c.body.password || ''), u.pass))) throw new HttpError(403, 'bad_password', 'Wrong password'); }
+    else if (String(c.body.confirm || '').toLowerCase() !== u.usernameLower) throw new HttpError(403, 'bad_confirm', 'Type your username to confirm'); /* Google/GitHub-only account */
     if (u.role === 'owner') throw new HttpError(403, 'owner', 'The owner account cannot be deleted from here');
     for (const o of Object.values(S.users)) {
       for (const k of ['friends', 'incoming', 'outgoing', 'blocked']) { const i = (o[k] || []).indexOf(u.id); if (i >= 0) o[k].splice(i, 1); }

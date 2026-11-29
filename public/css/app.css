@@ -654,3 +654,16 @@ a.link { color: var(--accent); cursor: pointer; text-decoration: none; } a.link:
 .adm-report { display: grid; gap: 4px; } .adm-report.done { opacity: .6; }
 .adm-code { display: flex; align-items: center; gap: 10px; padding: 10px 12px; flex-wrap: wrap; } .adm-code code { font-family: var(--mono); font-weight: 700; } .adm-code.off { opacity: .55; }
 .adm-audit { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); } .adm-audit .pill { font-size: .66rem; }
+
+/* Sign in with Google / GitHub */
+.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; font-weight: 600; border: 1px solid var(--line, rgba(255,255,255,.14)); }
+.oauth-btn svg { flex: none; }
+.oauth-google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
+.oauth-google:hover { background: #f2f2f2; color: #1f1f1f; }
+.oauth-github { background: #24292f; color: #fff; border-color: #24292f; }
+.oauth-github:hover { background: #32383f; color: #fff; }
+.oauth-or { display: flex; align-items: center; gap: 10px; color: var(--muted, #9aa0bf); font-size: .8rem; margin: 4px 0 2px; }
+.oauth-or::before, .oauth-or::after { content: ""; flex: 1; height: 1px; background: var(--line, rgba(255,255,255,.12)); }
+.oauth-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.oauth-row + .oauth-row { border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.oauth-row .grow { flex: 1; min-width: 0; }

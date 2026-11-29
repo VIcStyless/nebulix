@@ -74,6 +74,8 @@ const cfg = {
   maxProxySessionsPerUser: int('PROXY_MAX_SESSIONS', 6),
   proxyCacheMB: int('PROXY_CACHE_MB', 96),
   signupsOpen: bool('SIGNUPS_OPEN', true),
+  // Sign in with Google / GitHub (OAuth apps; callback URL: <APP_ORIGIN>/api/oauth/<provider>/callback)
+  oauth: { google: { id: str('GOOGLE_CLIENT_ID'), secret: str('GOOGLE_CLIENT_SECRET') }, github: { id: str('GITHUB_CLIENT_ID'), secret: str('GITHUB_CLIENT_SECRET') } },
   secret: '',
   appOrigin: '', proxyOrigin: '', appHost: '', proxyHost: '', gamesOrigin: '', gamesHost: '', isPublic: false, secureCookies: false,
 };

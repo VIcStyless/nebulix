@@ -127,6 +127,7 @@ function selfUser(u) {
   return Object.assign(publicUser(u), {
     email: u.email, verified: !!u.verified, noEmail: !!u.noEmail, pendingEmail: u.pendEmail ? u.pendEmail.email : null, coins: u.coins, infinite: !!u.infinite, gems: u.gems || 0, inv: u.inv, lang: u.lang || 'en',
     proUntil: u.proUntil || 0, tier: tierOf(u), settings: u.settings || {}, hasKey: !!u.pub, hasBackup: !!u.keyBackup, tfa: !!(u.tfa && u.tfa.on),
+    oauth: Object.keys(u.oauth || {}), hasPassword: /^s1\$/.test(u.pass || ''),
     stats: u.stats || {}, bookmarks: u.bookmarks || [], uploadBytes: u.uploadBytes || 0, lock: u.lock ? { on: true, idle: u.lock.idle || 0, start: !!u.lock.start } : null,
   });
 }

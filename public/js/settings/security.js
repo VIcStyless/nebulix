@@ -22,10 +22,10 @@ export default {
     const nw = h('input.input', { type: 'password', autocomplete: 'new-password', placeholder: t('New password') });
     const meter = h('div.pw-meter', h('i')); const pwHint = h('div.tiny.muted');
     nw.oninput = () => { const s = pwStrength(nw.value); meter.firstChild.style.width = (s / 4 * 100) + '%'; meter.dataset.s = s; pwHint.textContent = nw.value.length < 8 ? t('At least 8 characters.') : [t('Weak'), t('Okay'), t('Good'), t('Strong'), t('Very strong')][s]; };
-    const pwBtn = h('button.btn.primary', {}, t('Change password'));
+    const pwBtn = h('button.btn.primary', {}, S.me.hasPassword === false ? t('Set password') : t('Change password'));
     pwBtn.onclick = () => busy(pwBtn, async () => {
       if (nw.value.length < 8) return toast(t('Choose a password of at least 8 characters.'), 'err');
-      try { await api.post('/api/auth/password', { current: cur.value, next: nw.value }); cur.value = nw.value = ''; nw.oninput(); toast(t('Password changed. Other devices were signed out.'), 'good', 3500); loadSessions(); } catch (e) { toastErr(e); }
+      try { await api.post('/api/auth/password', { current: cur.value, next: nw.value }); cur.value = nw.value = ''; nw.oninput(); patchMe({ hasPassword: true }); toast(t('Password changed. Other devices were signed out.'), 'good', 3500); loadSessions(); } catch (e) { toastErr(e); }
     });
 
     // ---------- two-step verification ----------
@@ -130,6 +130,25 @@ export default {
       mount(encBox, rows, actions.length ? h('div.row.wrap', { style: 'margin-top:10px' }, actions) : null);
     }
 
+    // ---------- linked accounts (Sign in with Google / GitHub) ----------
+    const linkBox = h('div');
+    function paintLinks() {
+      const on = (S.cfg && S.cfg.oauth) || {}; const mine = S.me.oauth || [];
+      const rows = [['google', 'Google'], ['github', 'GitHub']].filter(([p]) => on[p] || mine.includes(p)).map(([p, name]) => {
+        const linked = mine.includes(p);
+        const btn = linked
+          ? h('button.btn.sm', { onClick: () => busy(btn, async () => {
+              if (!(await confirmBox(t('Stop signing in with {p}?', { p: name })))) return;
+              try { const r = await api.post('/api/oauth/unlink', { provider: p }); setMe(r.user); toast(t('{p} account unlinked.', { p: name }), 'good'); paintLinks(); } catch (e) { toastErr(e); }
+            }) }, t('Unlink account'))
+          : h('a.btn.sm.primary', { href: '/api/oauth/' + p + '/start?mode=link' }, t('Link account'));
+        return h('div.oauth-row', icon(p === 'github' ? 'branch' : 'globe', 18), h('div.grow', h('b', name), h('div.tiny.muted', linked ? t('Linked: you can sign in with {p}.', { p: name }) : t('Not linked'))), btn);
+      });
+      mount(linkBox, rows.length ? rows : h('div.muted.small', t('Sign-in with Google or GitHub is not set up on this server.')),
+        S.me.hasPassword === false ? h('div.tiny.muted', { style: 'margin-top:8px' }, t('This account has no password yet. Set one below to sign in without Google or GitHub too.')) : null);
+    }
+    paintLinks();
+
     // ---------- data / danger ----------
     const exportBtn = h('button.btn', {}, icon('download', 16), t('Download my data'));
     exportBtn.onclick = () => busy(exportBtn, async () => { try { const data = await api.get('/api/auth/export'); download('nebulix-data.json', JSON.stringify(data, null, 2)); toast(t('Your data was exported.'), 'good'); } catch (e) { toastErr(e); } });
@@ -137,16 +156,18 @@ export default {
     delBtn.onclick = async () => {
       if (S.me.role === 'owner') return toast(t('The owner account cannot be deleted here.'), 'err');
       if (!(await confirmBox(t('This permanently deletes your account, cosmetics and coins. This cannot be undone.'), { danger: true, ok: t('Continue') }))) return;
-      const pw = await promptBox(t('Confirm account deletion'), { label: t('Enter your password'), type: 'password' }); if (!pw) return;
-      try { await api.post('/api/auth/delete', { password: pw }); location.reload(); } catch (e) { toastErr(e); }
+      const noPw = S.me.hasPassword === false;
+      const pw = await promptBox(t('Confirm account deletion'), noPw ? { label: t('Type your username to confirm') } : { label: t('Enter your password'), type: 'password' }); if (!pw) return;
+      try { await api.post('/api/auth/delete', noPw ? { confirm: pw } : { password: pw }); location.reload(); } catch (e) { toastErr(e); }
     };
 
     mount(host,
       h('section.card', h('h3', icon('shield', 18), t('Security check-up')), checkBox),
       h('section.card', h('h3', icon('lock', 18), t('Screen lock')), lockSettings()),
       h('section.card', h('h3', icon('lock', 18), t('Two-step verification')), tfaBox),
-      h('section.card', h('h3', icon('key', 18), t('Password')),
-        field(t('Current password'), cur), field(t('New password'), nw), meter, pwHint, h('div.row', { style: 'margin-top:10px' }, pwBtn)),
+      h('section.card', h('h3', icon('link', 18), t('Linked accounts')), linkBox),
+      h('section.card', h('h3', icon('key', 18), S.me.hasPassword === false ? t('Set a password') : t('Password')),
+        S.me.hasPassword === false ? null : field(t('Current password'), cur), field(t('New password'), nw), meter, pwHint, h('div.row', { style: 'margin-top:10px' }, pwBtn)),
       h('section.card', h('h3', icon('monitor', 18), t('Active sessions')),
         sessBox, h('div.row', { style: 'margin-top:10px' }, revokeAll)),
       h('section.card', h('h3', icon('clock', 18), t('Recent sign-ins')), loginBox),

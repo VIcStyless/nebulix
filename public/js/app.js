@@ -377,7 +377,18 @@ async function afterLogin() {
 // A link opened from an email (#/link?a=verify|addmail|reset&u=…&c=…): confirm it, then carry on into the app.
 let linkReset = null;
 async function consumeLink() {
-  const r = parseHash(); if (r.name !== 'link') return;
+  const r = parseHash();
+  // back from Google / GitHub (#/oauth?r=error|2fa|linked…): the server already signed the browser in when it could
+  if (r.name === 'oauth') {
+    const res = r.query.get('r'); const tok = r.query.get('t') || ''; const e = r.query.get('e') || ''; const p = r.query.get('p') || '';
+    realReplace(null, '', location.pathname + location.search); setNav(res === 'linked' ? '#/settings' : '#/home');
+    const { OAUTH_ERR } = await import('./views/auth.js');
+    if (res === '2fa') linkReset = { mode: 'tfa', otok: tok };
+    else if (res === 'error') { linkReset = { mode: 'login', oerr: t(OAUTH_ERR[e] || 'Could not connect with that account. Try again.') }; setTimeout(() => toast(t(OAUTH_ERR[e] || 'Could not connect with that account. Try again.'), 'err', 7000), 1200); }
+    else if (res === 'linked') setTimeout(() => toast(t('{p} account linked. You can now sign in with it.', { p: p === 'github' ? 'GitHub' : 'Google' }), 'good', 6000), 1500);
+    return;
+  }
+  if (r.name !== 'link') return;
   const a = r.query.get('a'); const u = r.query.get('u') || ''; const c = r.query.get('c') || '';
   realReplace(null, '', location.pathname + location.search); setNav('#/home'); // the one-time link code leaves the address bar
   if (a === 'reset') { linkReset = { mode: 'newpass', uid: u, code: c }; try { await api.post('/api/auth/logout', {}, { quiet: true }); } catch {} return; }
@@ -395,6 +406,7 @@ async function start() {
   try { me = await api.get('/api/me', { quiet: true }); } catch (e) { mount($('#app'), h('div.boot', h('div.boot-logo'), h('p', e.message), h('button.btn', { onClick: () => location.reload() }, t('Retry')))); return; }
   S.cfg = me.config;
   if (!me.user) { const { renderAuth } = await import('./views/auth.js'); const init = linkReset; linkReset = null; return renderAuth($('#app'), () => start(), init); }
+  linkReset = null; /* a sign-in screen state is only for signed-out browsers */
   setMe(me.user); await afterLogin(); await buildShell(); updateBadges(); inbox.load(); panic.applyCloak();
   if (S.cfg && S.cfg.lockdown && !isStaff()) showDecoy({ reason: 'lockdown' });
   import('./views/mods.js').then((m) => m.applyMods()).catch(() => {}); // 13.8 mods
