@@ -360,4 +360,5 @@ pub fn set_lang(ui: &AppWindow, l: &str) {
     crate::i18n::set_lang(l);
     store::set_setting("lang", json!(l));
     ui.global::<Api>().set_lang(SharedString::from(l));
+    crate::launcher::paint(ui, "");
 }

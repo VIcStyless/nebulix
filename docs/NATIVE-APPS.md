@@ -7,6 +7,74 @@ Nebulix server through its API and WebSocket. There is no web view and no copy o
 They replace the old apps: an Electron window (`apps/windows`) and a Java WebView (`apps/android`), which only
 opened the website.
 
+## Launcher: native port or the exact website (17.2)
+
+The first screen asks how to open Nebulix (remembered with *Remember my choice*; change it in Settings → App start):
+
+- **Native app**: the native port described below.
+- **Exact website**: the whole website, unchanged, inside the app, in the system's own web view. It starts signed in:
+  the app asks the server for a one-time code (`POST /api/auth/handoff`, 60 s, single use, stored hashed in memory)
+  and the web view opens `/api/auth/handoff?t=<code>&to=#/<route>`, which creates a new session of the same account.
+  - Windows / macOS / Linux: its own window (`wry` + `tao`: WebView2, WKWebView, WebKitGTK), started as
+    `nebulix --web <url>`; its profile (cookies, storage) is kept in the data folder under `web/`. Links to other sites
+    open in the system browser, downloads go to the Downloads folder, F5 / Ctrl+R reload, F11 full screen,
+    Alt+←/→ back and forward, Alt+Home home. With *Exact website* remembered, opening Nebulix goes straight to it;
+    `nebulix --native` opens the native app anyway.
+  - iOS: a WKWebView inside the app window, under a native bar (back, *Native app*).
+  - Android: the system WebView in a full-screen dialog with its own bar (`app/android/java/.../WebPanel.java`,
+    compiled to `classes.dex` and added to the APK by `packaging/android/add-dex.sh`, then re-signed with the same key).
+    A dialog is needed because NativeActivity takes all input of its own window. Camera and microphone are granted only
+    to the Nebulix site; downloads use the system download manager.
+- **All apps** (native): every section of the website with the web's own icons, colours and descriptions, grouped like
+  its navigation. Native sections show a lightning mark and open natively; the others open the website at that
+  section. `app/src/catalog.rs`, `app/ui/webicons.slint` and `app/icons/web/` are generated from the website by
+  `python3 tools/native-catalog.py` (run it after adding a section to the website).
+- Any native page can be opened on the web (*Open on the web* in the sidebar and on every ported section).
+
+## Native ports of website sections (17.2)
+
+`app/src/ports.rs` ports sections of the website natively over the same API, drawn by one Slint page
+(`app/ui/sections.slint`) from blocks: headings, stats, tabs, cards with actions and progress, forms and letter grids.
+Each section is a `build` function (what to show) and its arm in `act_on` (what a button does). Ported in 17.2 (31):
+
+| Section | What works natively |
+|---|---|
+| Season | Tier, points, progress, every reward with *Claim*, daily quests with *Claim* |
+| Progress | Level and XP, daily quests, achievements |
+| Word of the day | The full game: board with colours, guesses, prize, result, stats |
+| Notes | List (pinned first), create, edit, pin, delete |
+| Calendar & Tasks | Agenda of upcoming events, new event, delete; tasks with quick add, done/reopen, delete; invitations |
+| Events | Create, RSVP, leave, delete, places left |
+| Forum | Communities, hot/new/top, new post, open a post, vote, comment, delete |
+| Echo | For you / following / latest, post, like, repost, delete |
+| Leagues | Division, rank, weekly board, divisions |
+| Competitive | Season, rank per mode with progress, board per mode |
+| Live | The live activity feed |
+| Work | Job, shifts with cooldown, applying to jobs |
+| Advantages | Boosts and upgrades |
+| Life | Needs, score, rent, every activity with cooldown |
+| Tournaments | Live tournaments, prizes, joining (the game itself is played on the web) |
+| Clans | Your clan, leave, create, Clan War, browse and join |
+| Squads | Create, join, leave, delete |
+| Links | Mirrors and their check, short links (create, delete) |
+| Shop & Locker | Daily Shop (bundles, featured, daily, exclusive, utilities) and buying; Locker with equip / unequip |
+| Recruitment | Teams / players, interest, delete |
+| Invest | Market with real prices, portfolio and profit, buy and sell shares |
+| Discover games | Free games and store deals (open in the browser) |
+| World Boss | Live boss with HP, powers, top fighters, summoning |
+| Market | Profile cosmetics by category, buy, equip |
+| Nebula Vault | Featured, deals, top, rated, new and free games; get / buy (playing opens the web) |
+| Game library | Add games, move between playing / backlog / done / dropped, delete |
+| Downloads | Cloud downloads to Drive, usage, delete |
+| Match tracker | Win rate and K/D, log a match, delete |
+| Community Cups | Cups with places, joining (brackets on the web) |
+| Profile | Your profile, level, coins, gems, badges |
+| Nova AI | The website's AI chat (same models), saved chats, new chat, delete |
+
+Buttons that need the web (playing a game, the clan admin, homes and cars, a recruitment post) open the website at
+that section inside the app. Spanish for these screens comes from the website's dictionary plus `PORTS_ES` in
+`app/src/i18n.rs`.
+
 ## Layout
 
 | Crate | What it does |
@@ -61,14 +129,16 @@ the app says how to install it on that system.
 
 ## Not yet in the native apps (planned)
 
-- The other web sections (games, office, Hub, Nova AI, casino…). The native apps grow screen by screen; the website
-  keeps everything.
+- Native ports of the remaining web sections (the games themselves, office, Hub, Nova AI, casino, Studio…). Until
+  then they open the exact website inside the app from *All apps*.
 - File picking on Android and iOS (system document picker through JNI / UIKit), so Drive uploads and downloads appear
   on phones too. Until then those two buttons are hidden on mobile.
 - Push notifications while the app is closed (FCM / APNs need Firebase and Apple developer accounts).
 - Viewing remote Cloud PC / Nebulix Android sessions natively with the platform's video decoder.
 
 ## Changes
+- **17.2.0:** the launcher (native app or the exact website inside the app), *All apps* with every section of the
+  website, 31 sections ported natively (see above), and the server's one-time sign-in hand-off for the web view.
 - **17.1.0:** Drive downloads go to the real downloads folder on Linux, also when it is localised
   (`XDG_DOWNLOAD_DIR` / `~/.config/user-dirs.dirs`, e.g. `~/Descargas`); before, a missing `~/Downloads` sent files
   to the app's hidden data folder. `~/Downloads` is created when there is no other. The Spanish dictionary embedded
@@ -105,7 +175,10 @@ the app says how to install it on that system.
   - end-to-end messages both ways and live;
   - friends, Drive (folder, upload, download), daily reward and transfer;
   - a KVM machine with a live thumbnail and snapshots;
-  - Android detection, the phone layout, and sign-out.
+  - Android detection, the phone layout, and sign-out;
+  - the launcher, the *All apps* catalog and its search;
+  - every native port loads, with real actions (a word guess, a note, a task, a forum post and comment, an Echo post,
+    a squad, the Locker, a library game, a logged match, a Nova question). 74 checks in 17.2.
 - Test switches: `NEBULIX_DATA_DIR` (data folder), `NEBULIX_NO_KEYRING` (file secrets instead of the OS store),
   `NEBULIX_QEMU_DISPLAY=none`, `NEBULIX_EMU_HEADLESS=1`, `NEBULIX_ANDROID_SDK` (reuse an existing SDK).
 

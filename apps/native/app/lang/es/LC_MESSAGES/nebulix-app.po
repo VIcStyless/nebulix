@@ -495,3 +495,75 @@ msgstr "Aún no hay máquinas. Crea una e instala Linux o Windows desde una imag
 
 msgid "QEMU command"
 msgstr "Comando de QEMU"
+
+msgid "How do you want to open Nebulix?"
+msgstr "¿Cómo quieres abrir Nebulix?"
+
+msgid "Native app"
+msgstr "App nativa"
+
+msgid "A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app."
+msgstr "Un port nativo de verdad, más rápido y ligero: mensajes cifrados, Drive, monedero, tienda, temporada, foro, notas, calendario, la palabra del día y más, además de máquinas virtuales locales y el emulador de Android en ordenadores. Las secciones que aún no están portadas abren la web exacta dentro de la app."
+
+msgid "{} native sections"
+msgstr "{} secciones nativas"
+
+msgid "Exact website"
+msgstr "Web exacta"
+
+msgid "The whole Nebulix website exactly as in the browser, with every section, inside the app. You stay signed in."
+msgstr "Toda la web de Nebulix exactamente igual que en el navegador, con todas sus secciones, dentro de la app. Sigues con la sesión iniciada."
+
+msgid "{} sections"
+msgstr "{} secciones"
+
+msgid "Remember my choice"
+msgstr "Recordar mi elección"
+
+msgid "You can change it in Settings → App start, or switch any time from the menu."
+msgstr "Puedes cambiarlo en Ajustes → Inicio de la app, o cambiar cuando quieras desde el menú."
+
+msgid "Opening…"
+msgstr "Abriendo…"
+
+msgid "All apps"
+msgstr "Todas las apps"
+
+msgid "Open the website"
+msgstr "Abrir la web"
+
+msgid "Search apps"
+msgstr "Buscar apps"
+
+msgid "Native"
+msgstr "Nativa"
+
+msgid "Website inside the app"
+msgstr "Web dentro de la app"
+
+msgid "Website"
+msgstr "Web"
+
+msgid "App start"
+msgstr "Inicio de la app"
+
+msgid "When Nebulix opens"
+msgstr "Al abrir Nebulix"
+
+msgid "Ask every time"
+msgstr "Preguntar cada vez"
+
+msgid "The exact website runs inside the app in the system web view, signed in with this account."
+msgstr "La web exacta se abre dentro de la app con el visor web del sistema, con la sesión de esta cuenta."
+
+msgid "Show the launcher"
+msgstr "Mostrar el launcher"
+
+msgid "Apps"
+msgstr "Apps"
+
+msgid "Open on the web"
+msgstr "Abrir en la web"
+
+msgid "Loading…"
+msgstr "Cargando…"

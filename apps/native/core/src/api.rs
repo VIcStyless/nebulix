@@ -122,6 +122,22 @@ impl Client {
     pub fn delete<T: DeserializeOwned>(&self, path: &str) -> ApiResult<T> {
         self.finish(self.with_auth(self.inner.agent.delete(&self.url(path))).call())
     }
+    /// POST JSON and return the raw response text (for event streams such as Nova's `text/event-stream` answers).
+    pub fn post_text<B: Serialize>(&self, path: &str, body: &B) -> ApiResult<String> {
+        let mut resp = self.with_auth(self.inner.agent.post(&self.url(path))).send_json(body).map_err(|e| ApiError::Network(e.to_string()))?;
+        self.take_cookie(&resp);
+        let status = resp.status().as_u16();
+        let text = resp.body_mut().with_config().limit(16 << 20).read_to_string().map_err(|e| ApiError::Network(e.to_string()))?;
+        if !(200..300).contains(&status) {
+            let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            return Err(ApiError::Server {
+                status,
+                code: v.get("error").and_then(Value::as_str).unwrap_or("http_error").to_string(),
+                message: v.get("message").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("HTTP {status}")),
+            });
+        }
+        Ok(text)
+    }
     /// Raw upload (the body is the file bytes), used by Drive.
     pub fn post_bytes<T: DeserializeOwned>(&self, path: &str, content_type: &str, data: &[u8]) -> ApiResult<T> {
         self.finish(self.with_auth(self.inner.agent.post(&self.url(path))).header("Content-Type", content_type).send(data))

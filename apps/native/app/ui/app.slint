@@ -8,8 +8,11 @@ import { MessagesPage } from "messages.slint";
 import { FriendsPage, DrivePage, WalletPage } from "social.slint";
 import { VmsPage } from "vms.slint";
 import { AndroidPage } from "android.slint";
+import { LauncherPage, AppsPage, WebBar } from "launcher.slint";
+import { WebIcons } from "webicons.slint";
+import { SectionPage, Sec } from "sections.slint";
 
-export { Api, Theme }
+export { Api, Theme, WebIcons, Sec }
 
 component SettingsPage inherits Rectangle {
     in property <bool> narrow;
@@ -39,6 +42,25 @@ component SettingsPage inherits Rectangle {
                         Label { text: @tr("System notifications for new messages"); horizontal-stretch: 1; vertical-alignment: center; }
                         Switch { checked: Api.os-notify; toggled => { Api.set-os-notify(self.checked); } }
                     }
+                }
+            }
+            Card {
+                height: s4.preferred-height;
+                s4 := VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    H2 { text: @tr("App start"); }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Label { text: @tr("When Nebulix opens"); horizontal-stretch: 1; vertical-alignment: center; }
+                        ComboBox {
+                            model: [@tr("Ask every time"), @tr("Native app"), @tr("Exact website")];
+                            current-index: Api.start-mode == "native" ? 1 : Api.start-mode == "web" ? 2 : 0;
+                            selected(v) => { Api.set-start-mode(self.current-index == 1 ? "native" : self.current-index == 2 ? "web" : "ask"); }
+                        }
+                    }
+                    Muted { text: @tr("The exact website runs inside the app in the system web view, signed in with this account."); }
+                    HorizontalLayout { alignment: start; spacing: 8px; Button { text: @tr("Open the website"); clicked => { Api.open-web(""); } } Button { text: @tr("Show the launcher"); clicked => { Api.show-launcher(); } } }
                 }
             }
             Card {
@@ -80,8 +102,9 @@ export component AppWindow inherits Window {
     init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
     changed dark-mode => { Palette.color-scheme = self.dark-mode ? ColorScheme.dark : ColorScheme.light; }
     // pages: 0 home, 1 messages, 2 friends, 3 drive, 4 wallet, 5 VMs, 6 Android, 7 settings
-    if !Api.signed-in: LoginPage { width: parent.width; height: parent.height; }
-    if Api.signed-in: Rectangle {
+    if Api.launcher: LauncherPage { width: parent.width; height: parent.height; narrow: root.narrow; }
+    if !Api.launcher && !Api.signed-in: LoginPage { width: parent.width; height: parent.height; }
+    if !Api.launcher && Api.signed-in: Rectangle {
         if !narrow: HorizontalLayout {
             Rectangle {
                 width: 220px;
@@ -97,6 +120,7 @@ export component AppWindow inherits Window {
                         Text { text: "Nebulix"; font-size: 20px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
                     }
                     NavItem { label: @tr("Home"); icon: Icons.home; active: Api.page == 0; badge: Api.unread-notices; clicked => { Api.page = 0; } }
+                    NavItem { label: @tr("All apps"); icon: WebIcons.get("grid"); active: Api.page == 8 || Api.page == 9; clicked => { Api.page = 8; } }
                     NavItem { label: @tr("Messages"); icon: Icons.mail; active: Api.page == 1; badge: Api.unread-dms; clicked => { Api.page = 1; } }
                     NavItem { label: @tr("Friends"); icon: Icons.users; active: Api.page == 2; clicked => { Api.page = 2; } }
                     NavItem { label: @tr("Drive"); icon: Icons.folder; active: Api.page == 3; clicked => { Api.page = 3; } }
@@ -105,6 +129,7 @@ export component AppWindow inherits Window {
                     if Api.desktop: NavItem { label: @tr("Virtual machines"); icon: Icons.monitor; active: Api.page == 5; clicked => { Api.page = 5; } }
                     if Api.desktop: NavItem { label: @tr("Android"); icon: Icons.bot; active: Api.page == 6; clicked => { Api.page = 6; } }
                     Rectangle { vertical-stretch: 1; }
+                    NavItem { label: @tr("Open on the web"); icon: WebIcons.get("globe"); clicked => { Api.open-web("@page"); } }
                     NavItem { label: @tr("Settings"); icon: Icons.settings; active: Api.page == 7; clicked => { Api.page = 7; } }
                     HorizontalLayout {
                         spacing: 8px;
@@ -124,6 +149,8 @@ export component AppWindow inherits Window {
                 if Api.page == 5: VmsPage { narrow: false; }
                 if Api.page == 6: AndroidPage { narrow: false; }
                 if Api.page == 7: SettingsPage { narrow: false; }
+                if Api.page == 8: AppsPage { narrow: false; }
+                if Api.page == 9: SectionPage { narrow: false; }
             }
         }
         if narrow: VerticalLayout {
@@ -137,6 +164,8 @@ export component AppWindow inherits Window {
                 if Api.page == 5: VmsPage { narrow: true; }
                 if Api.page == 6: AndroidPage { narrow: true; }
                 if Api.page == 7: SettingsPage { narrow: true; }
+                if Api.page == 8: AppsPage { narrow: true; }
+                if Api.page == 9: SectionPage { narrow: true; }
             }
             Rectangle {
                 height: 62px;
@@ -147,12 +176,18 @@ export component AppWindow inherits Window {
                     NavItem { compact: true; label: @tr("Home"); icon: Icons.home; active: Api.page == 0; badge: Api.unread-notices; clicked => { Api.page = 0; } }
                     NavItem { compact: true; label: @tr("Messages"); icon: Icons.mail; active: Api.page == 1; badge: Api.unread-dms; clicked => { Api.page = 1; } }
                     NavItem { compact: true; label: @tr("Friends"); icon: Icons.users; active: Api.page == 2; clicked => { Api.page = 2; } }
-                    NavItem { compact: true; label: @tr("Drive"); icon: Icons.folder; active: Api.page == 3; clicked => { Api.page = 3; } }
+                    NavItem { compact: true; label: @tr("Apps"); icon: WebIcons.get("grid"); active: Api.page == 8 || Api.page == 9; clicked => { Api.page = 8; } }
                     if Api.desktop: NavItem { compact: true; label: "VM"; icon: Icons.monitor; active: Api.page == 5; clicked => { Api.page = 5; } }
-                    NavItem { compact: true; label: @tr("More"); icon: Icons.settings; active: Api.page == 4 || Api.page >= 6; clicked => { Api.page = Api.page == 7 ? 4 : 7; } }
+                    NavItem { compact: true; label: @tr("More"); icon: Icons.settings; active: Api.page == 4 || (Api.page >= 6 && Api.page < 8); clicked => { Api.page = Api.page == 7 ? 4 : 7; } }
                 }
             }
         }
+    }
+    // phones: the in-app website lies over the window, under this bar
+    if Api.web-open: Rectangle {
+        background: Theme.bg;
+        TouchArea { }
+        WebBar { y: 0; width: parent.width; }
     }
     // toast
     if Api.toast != "": Rectangle {

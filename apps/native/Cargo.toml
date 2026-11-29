@@ -7,7 +7,7 @@ resolver = "2"
 members = ["core", "local", "app"]
 
 [workspace.package]
-version = "17.1.0"
+version = "17.2.0"
 edition = "2021"
 license = "LicenseRef-Proprietary"
 

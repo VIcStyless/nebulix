@@ -82,7 +82,7 @@ pub fn download(ctx: &Ctx, id: String) {
     }, |ui, _, path| toast(ui, &tv("Saved to {path}", &[("path", &path.display().to_string())])));
 }
 
-fn dirs_download() -> std::path::PathBuf {
+pub fn dirs_download() -> std::path::PathBuf {
     #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
     { if let Some(d) = rfd_download_dir() { return d; } }
     let d = nebulix_core::store::data_dir().join("Downloads");

@@ -1,0 +1,200 @@
+// The Nebulix launcher: choose the native port or the exact website, the catalog of every section of the website
+// (native ones open here, the rest open the website inside the app), and the bar shown over the in-app website on
+// phones.
+import { Button, CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Api, AppGroup, AppTile } from "api.slint";
+import { Card, H1, H2, Label, Muted, Tag, Icons, Ico } from "widgets.slint";
+import { WebIcons } from "webicons.slint";
+
+component ModeCard inherits Rectangle {
+    in property <string> title;
+    in property <string> about;
+    in property <string> foot;
+    in property <image> icon;
+    in property <color> c1;
+    in property <color> c2;
+    callback clicked;
+    border-radius: 18px;
+    background: ta.has-hover ? Theme.panel2 : Theme.panel;
+    border-width: ta.has-hover ? 2px : 1px;
+    border-color: ta.has-hover ? Theme.accent : Theme.border;
+    min-height: lay.preferred-height;
+    animate background, border-color { duration: 120ms; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    lay := VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Rectangle {
+            width: 54px; height: 54px; border-radius: 16px;
+            background: @linear-gradient(135deg, root.c1 0%, root.c2 100%);
+            Image { source: root.icon; colorize: white; width: 28px; height: 28px; }
+        }
+        Text { text: root.title; color: Theme.text; font-size: 19px; font-weight: 700; wrap: word-wrap; }
+        Muted { text: root.about; font-size: 13px; }
+        Rectangle { vertical-stretch: 1; min-height: 4px; }
+        Text { text: root.foot; color: Theme.accent; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+    }
+}
+
+// First screen: how to open Nebulix.
+export component LauncherPage inherits Rectangle {
+    in property <bool> narrow;
+    background: Theme.bg;
+    property <bool> remember: true;
+    ScrollView {
+        VerticalLayout {
+            padding: narrow ? 18px : 40px;
+            spacing: 16px;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 12px;
+                Image { source: Icons.logo; width: 46px; height: 46px; }
+                Text { text: "Nebulix"; font-size: 32px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
+            }
+            Text { text: @tr("How do you want to open Nebulix?"); color: Theme.muted; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+            if !narrow: Rectangle {
+                property <length> w: min(root.width - 80px, 820px);
+                height: max(m1.min-height, m2.min-height);
+                m1 := ModeCard {
+                    x: (parent.width - parent.w) / 2; width: (parent.w - 14px) / 2; height: parent.height;
+                    title: @tr("Native app");
+                    about: @tr("A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app.");
+                    foot: @tr("{} native sections", Api.native-count);
+                    icon: WebIcons.get("bolt"); c1: #7c5cff; c2: #22d3ee;
+                    clicked => { Api.choose-mode("native", root.remember); }
+                }
+                m2 := ModeCard {
+                    x: m1.x + m1.width + 14px; width: m1.width; height: parent.height;
+                    title: @tr("Exact website");
+                    about: @tr("The whole Nebulix website exactly as in the browser, with every section, inside the app. You stay signed in.");
+                    foot: @tr("{} sections", Api.app-count);
+                    icon: WebIcons.get("globe"); c1: #0ea5e9; c2: #6366f1;
+                    clicked => { Api.choose-mode("web", root.remember); }
+                }
+            }
+            if narrow: VerticalLayout {
+                spacing: 12px;
+                ModeCard {
+                    horizontal-stretch: 1;
+                    title: @tr("Native app");
+                    about: @tr("A real native port, faster and lighter: encrypted messages, Drive, wallet, shop, season, forum, notes, calendar, the word of the day and more, plus local virtual machines and the Android Emulator on computers. Sections not ported yet open the exact website inside the app.");
+                    foot: @tr("{} native sections", Api.native-count);
+                    icon: WebIcons.get("bolt"); c1: #7c5cff; c2: #22d3ee;
+                    clicked => { Api.choose-mode("native", root.remember); }
+                }
+                ModeCard {
+                    horizontal-stretch: 1;
+                    title: @tr("Exact website");
+                    about: @tr("The whole Nebulix website exactly as in the browser, with every section, inside the app. You stay signed in.");
+                    foot: @tr("{} sections", Api.app-count);
+                    icon: WebIcons.get("globe"); c1: #0ea5e9; c2: #6366f1;
+                    clicked => { Api.choose-mode("web", root.remember); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                CheckBox { text: @tr("Remember my choice"); checked <=> root.remember; }
+            }
+            Muted { text: @tr("You can change it in Settings → App start, or switch any time from the menu."); horizontal-alignment: center; }
+            if Api.busy: Muted { text: @tr("Opening…"); horizontal-alignment: center; }
+            if Api.error != "": Text { text: Api.error; color: Theme.bad; horizontal-alignment: center; wrap: word-wrap; }
+        }
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <AppTile> app;
+    callback clicked;
+    border-radius: 14px;
+    background: ta.has-hover ? Theme.panel2 : Theme.panel;
+    border-width: 1px;
+    border-color: ta.has-hover ? app.c1 : Theme.border;
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 42px; height: 42px; y: (parent.height - self.height) / 2; border-radius: 12px;
+            background: @linear-gradient(135deg, root.app.c1 0%, root.app.c2 100%);
+            Image { source: WebIcons.get(root.app.icon); colorize: white; width: 22px; height: 22px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text { text: root.app.label; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+            Text { text: root.app.desc; color: Theme.muted; font-size: 11px; overflow: elide; }
+        }
+        Rectangle {
+            width: 20px;
+            Image { source: root.app.native ? WebIcons.get("bolt") : WebIcons.get("globe"); colorize: root.app.native ? Theme.good : Theme.muted; width: 14px; height: 14px; }
+        }
+    }
+}
+
+// Every section of the website. Native ones open their native screen; the rest open the website at that section.
+export component AppsPage inherits Rectangle {
+    in property <bool> narrow;
+    property <length> pad: narrow ? 12px : 24px;
+    property <int> cols: max(1, floor((self.width - 2 * pad + 10px) / 250px));
+    property <length> tw: (self.width - 2 * pad - (cols - 1) * 10px) / cols;
+    ScrollView {
+        VerticalLayout {
+            padding: pad;
+            spacing: 12px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 10px;
+                H1 { text: @tr("All apps"); vertical-alignment: center; horizontal-stretch: 1; }
+                Button { text: @tr("Open the website"); clicked => { Api.open-web(""); } }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                LineEdit { placeholder-text: @tr("Search apps"); horizontal-stretch: 1; edited(t) => { Api.filter-apps(t); } }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                HorizontalLayout { spacing: 4px; Image { source: WebIcons.get("bolt"); colorize: Theme.good; width: 14px; height: 14px; y: 2px; } Muted { text: @tr("Native"); } }
+                HorizontalLayout { spacing: 4px; Image { source: WebIcons.get("globe"); colorize: Theme.muted; width: 14px; height: 14px; y: 2px; } Muted { text: @tr("Website inside the app"); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            for g in Api.app-groups: VerticalLayout {
+                spacing: 8px;
+                Text { text: g.name; color: Theme.muted; font-size: 12px; font-weight: 700; }
+                Rectangle {
+                    height: ceil(g.tiles.length / root.cols) * 72px - 10px;
+                    for a[i] in g.tiles: Tile {
+                        app: a;
+                        x: mod(i, root.cols) * (root.tw + 10px);
+                        y: floor(i / root.cols) * 72px;
+                        width: root.tw;
+                        height: 62px;
+                        clicked => { Api.open-app(a.route); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Phones: the in-app website (a system web view) sits under this native bar.
+export component WebBar inherits Rectangle {
+    height: Api.web-bar-height;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        Rectangle {
+            width: 40px;
+            TouchArea { clicked => { Api.web-back(); } }
+            Image { source: WebIcons.get("back"); colorize: Theme.text; width: 22px; height: 22px; }
+        }
+        Image { source: Icons.logo; width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
+        Text { text: "Nebulix · " + @tr("Website"); color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: @tr("Native app"); clicked => { Api.close-web(); } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+}

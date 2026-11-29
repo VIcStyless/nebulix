@@ -3,7 +3,7 @@
 //! plays the other person with nebulix_core, checks the results and saves PNG screenshots.
 //!   NEBULIX_DATA_DIR=<tmp> HOME=<tmp> NEBULIX_QEMU_DISPLAY=none NEBULIX_ANDROID_SDK=<sdk> \
 //!   uitest <server> <shots dir> [alpine.iso]
-use nebulix_app::{Api, AppWindow};
+use nebulix_app::{Api, AppWindow, Sec};
 use nebulix_core::e2ee::{Identity, PubJwk, Sealed};
 use nebulix_core::Client;
 use serde_json::{json, Value};
@@ -108,6 +108,13 @@ fn main() {
         let _: Value = pc.put("/api/e2ee/key", &json!({ "pub": peer_key.public })).unwrap();
 
         // ---- login (Spanish UI) ----
+        // ---- launcher: native port or exact website ----
+        shot2(&w, &dir, "00-launcher", 1180, 760);
+        ok(ui(&w, |u| u.global::<Api>().get_launcher()), "starts on the launcher (native or website)");
+        ok(ui(&w, |u| { let a = u.global::<Api>(); a.get_app_count() > 80 && a.get_native_count() >= 5 }), "the catalog lists every website section");
+        shot2(&w, &dir, "00-launcher-phone", 390, 844);
+        ui(&w, |u| u.global::<Api>().invoke_choose_mode("native".into(), false));
+        ok(ui(&w, |u| !u.global::<Api>().get_launcher()), "choosing the native app leaves the launcher");
         shot2(&w, &dir, "01-login", 1180, 760);
         ok(ui(&w, |u| !u.global::<Api>().get_signed_in()), "starts on the sign-in page");
         let (m2, p2) = (me.clone(), format!("Test-pass-{me}9"));
@@ -233,6 +240,48 @@ fn main() {
         // ---- settings: English ----
         ui(&w, |u| { u.global::<Api>().set_page(7); u.global::<Api>().invoke_set_lang("en".into()); });
         shot2(&w, &dir, "12-settings-en", 1180, 760);
+        ui(&w, |u| u.global::<Api>().set_page(8));
+        shot2(&w, &dir, "13-apps", 1180, 760);
+        ui(&w, |u| u.global::<Api>().invoke_filter_apps("drive".into()));
+        ok(ui(&w, |u| { use slint::Model; let g = u.global::<Api>().get_app_groups(); g.iter().map(|x| x.tiles.row_count()).sum::<usize>() >= 1 && g.iter().all(|x| x.tiles.iter().all(|t| t.label.to_lowercase().contains("drive") || t.route.contains("drive") || t.desc.to_lowercase().contains("drive"))) }), "the app search filters the catalog");
+        ui(&w, |u| u.global::<Api>().invoke_filter_apps("".into()));
+        shot2(&w, &dir, "14-phone-apps", 390, 844);
+
+        // ---- native ports of website sections ----
+        let ports = ["season", "progress", "word", "notes", "calendar", "events", "forum", "echo", "leagues", "ranked", "live", "work", "perks", "life", "tournaments", "clans", "squads", "links", "shop", "recruit", "invest", "discover", "boss", "market", "vault", "library", "downloads", "matches", "cups", "profile", "nova"];
+        let loaded = |w: &Weak<AppWindow>| { wait(w, 20, |u| { let s = u.global::<Sec>(); !s.get_loading() && (s.get_blocks().row_count() > 0 || u.global::<Api>().get_error() != "") }) };
+        let act = |w: &Weak<AppWindow>, block: &str, field: Option<(&str, &str)>, a: &str| {
+            let (b, a) = (block.to_string(), a.to_string());
+            let fld = field.map(|(k, v)| (k.to_string(), v.to_string()));
+            ui(w, move |u| { let s = u.global::<Sec>(); if let Some((k, v)) = fld { s.invoke_field(b.clone().into(), k.into(), v.into()); } s.invoke_action(b.into(), a.into()); });
+            std::thread::sleep(Duration::from_millis(400));
+            wait(w, 20, |u| !u.global::<Api>().get_busy() && !u.global::<Sec>().get_loading());
+        };
+        let has = |w: &Weak<AppWindow>, text: &'static str| ui(w, move |u| u.global::<Sec>().get_blocks().iter().any(|b| b.title.contains(text) || b.body.contains(text) || b.sub.contains(text) || b.cells.iter().any(|c| c.value.contains(text))));
+        for (i, r) in ports.iter().enumerate() {
+            let r2 = r.to_string();
+            ui(&w, move |u| { u.global::<Api>().set_error("".into()); u.global::<Api>().invoke_open_app(r2.into()); });
+            std::thread::sleep(Duration::from_millis(200));
+            let fine = loaded(&w);
+            let (n, err) = ui(&w, |u| (u.global::<Sec>().get_blocks().row_count(), u.global::<Api>().get_error().to_string()));
+            ok(fine && n > 0 && err.is_empty() && ui(&w, |u| u.global::<Api>().get_page() == 9), &format!("native {r}: {n} blocks {err}"));
+            if i % 4 == 0 || ["word", "forum", "shop"].contains(r) { shot2(&w, &dir, &format!("20-{r}"), 1180, 760); }
+            match *r {
+                "word" => { act(&w, "guess", Some(("w", "crane")), "guess"); ok(has(&w, "C") && ui(&w, |u| u.global::<Api>().get_error().is_empty() || u.global::<Api>().get_error().contains("word")), "word: a guess fills the board"); shot2(&w, &dir, "21-word-guess", 1180, 760); }
+                "notes" => { act(&w, "new", Some(("title", "Nota nativa")), "new"); ok(has(&w, "Nota nativa"), "notes: create a note"); }
+                "calendar" => { act(&w, "tab:view", None, "tasks"); act(&w, "qt", Some(("title", "Tarea nativa")), "task"); ok(has(&w, "Tarea nativa"), "calendar: quick-add a task"); }
+                "forum" => { ui(&w, |u| u.global::<Sec>().invoke_field("fp".into(), "body".into(), "Desde la app nativa".into())); act(&w, "fp", Some(("title", "Post nativo")), "post"); ok(has(&w, "Post nativo"), "forum: publish and open a post"); act(&w, "fc", Some(("text", "Comentario nativo")), "comment"); ok(has(&w, "Comentario nativo"), "forum: comment"); shot2(&w, &dir, "22-forum-post", 1180, 760); act(&w, "", None, "close"); }
+                "echo" => { act(&w, "ep", Some(("text", "Echo nativo")), "post"); ok(has(&w, "Echo nativo"), "echo: post"); }
+                "squads" => { ui(&w, |u| u.global::<Sec>().invoke_field("sq".into(), "size".into(), "3".into())); act(&w, "sq", Some(("title", "Squad nativo")), "create"); ok(has(&w, "Squad nativo"), "squads: create"); }
+                "shop" => { act(&w, "tab:tab", None, "locker"); ok(ui(&w, |u| u.global::<Sec>().get_blocks().row_count() > 1), "shop: locker tab"); shot2(&w, &dir, "23-locker", 1180, 760); }
+                "library" => { act(&w, "lg", Some(("name", "Minecraft")), "add"); ok(has(&w, "Minecraft"), "library: add a game"); }
+                "matches" => { ui(&w, |u| u.global::<Sec>().invoke_field("mt".into(), "kills".into(), "7".into())); act(&w, "mt", Some(("game", "fortnite")), "add"); ok(has(&w, "7 / 0 / 0"), "matches: log a match"); shot2(&w, &dir, "25-matches", 1180, 760); }
+                "invest" => { shot2(&w, &dir, "26-invest", 1180, 760); }
+                "nova" => { act(&w, "nv", Some(("text", "Hola Nova, ¿cuánto es 2+2?")), "send"); let e = ui(&w, |u| u.global::<Api>().get_error().to_string()); ok(has(&w, "2+2") && ui(&w, |u| u.global::<Sec>().get_blocks().iter().any(|b| b.title.starts_with("Nova") && !b.body.is_empty())), &format!("nova: question and answer, saved chat {e}")); shot2(&w, &dir, "27-nova", 1180, 760); }
+                _ => {}
+            }
+        }
+        shot2(&w, &dir, "24-phone-section", 390, 844);
         ui(&w, |u| u.global::<Api>().invoke_set_lang("es".into()));
 
         // ---- sign out ----
