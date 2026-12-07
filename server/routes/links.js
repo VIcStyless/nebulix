@@ -24,6 +24,8 @@ function redirect(req, res, code) {
   res.writeHead(302, { Location: dest, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); res.end();
 }
 module.exports = function register(r) {
+  // public (signed-out login screen): the addresses that answer right now, so people on networks that block one can use another
+  r.get('/api/links/public', { limit: [20, 60000] }, async () => { await Promise.all(cfg.appHosts().map(ping)); return { mirrors: mirrorsView().filter((m) => m.main || (m.status && m.status.ok)).map((m) => ({ host: m.host, url: m.url, main: m.main })) }; });
   r.get('/api/links', { auth: true }, async (c) => ({ mirrors: mirrorsView(), mine: Object.values(table()).filter((l) => l.owner === c.user.id).sort((a, b) => b.t - a.t).slice(0, 100) }));
   r.post('/api/links/check', { auth: true, limit: [10, 60000, 'user'] }, async () => { await Promise.all(cfg.appHosts().map(ping)); return { mirrors: mirrorsView() }; });
   r.post('/api/links', { auth: true, verified: true, limit: [30, 600000, 'user'] }, async (c) => {

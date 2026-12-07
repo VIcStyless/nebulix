@@ -252,6 +252,16 @@ export function renderAuth(root, onDone0, init) {
 
   // ---------- page ----------
   let map = null;
+  // other addresses of Nebulix (mirrors), for networks that block one of them
+  const linksEl = h('div.auth-links');
+  api.get('/api/links/public').then((d) => {
+    const ms = (d && d.mirrors) || []; if (ms.length < 2) return;
+    mount(linksEl, h('div.tiny.muted', icon('link', 12), ' ', t('Blocked here? Try another address:')),
+      h('div.auth-links-list', ms.map((m) => {
+        const here = m.host === location.host;
+        return h('a.auth-link' + (here ? '.here' : ''), { href: m.url + '/', title: here ? t('You are here') : m.url }, m.host, here ? h('span.tiny', ' · ' + t('You are here')) : null);
+      })));
+  }).catch(() => {});
   function draw() {
     clearInterval(st.tick);
     const form = { login: loginForm, signup: signupForm, verify: verifyForm, forgot: forgotForm, reset: resetForm, newpass: newpassForm, tfa: tfaForm }[st.mode]();
@@ -268,7 +278,7 @@ export function renderAuth(root, onDone0, init) {
           h('button.btn.primary.auth-trailer', { type: 'button', onClick: () => import('../trailer.js').then((m) => m.openTrailer()) }, icon('play', 15), t('Watch the trailer')),
           feats),
         h('div.auth-foot', h('span', t('Created by') + ' ', h('b', 'VicStyles')), h('span.muted', '·'), h('span.muted', t('Play money only. No real-money gambling.')))),
-      h('section.auth-box', h('div.auth-card', h('div.row', { style: 'justify-content:flex-end;margin-bottom:18px' }, langSw()), h('div.auth-form', { key: st.mode }, form))));
+      h('section.auth-box', h('div.auth-card', h('div.row', { style: 'justify-content:flex-end;margin-bottom:18px' }, langSw()), h('div.auth-form', { key: st.mode }, form), linksEl)));
   }
   draw();
 }
