@@ -2,6 +2,46 @@
 // Each change: { type: 'new' | 'improved' | 'fixed', en: '…', es: '…' }. The view shows es for Spanish, en otherwise.
 export const CHANGELOG = [
   {
+    "v": "16.12",
+    "date": "2026-12-07",
+    "title": {
+      "en": "Community+: bots, tickets, categories, Discord import and moderator applications",
+      "es": "Comunidad+: bots, tickets, categorías, importar de Discord y solicitudes de moderador"
+    },
+    "changes": [
+      {
+        "type": "new",
+        "en": "Channel categories (collapsible) and channel types: announcements, rules, voice, media, suggestions, counting and starboard. Channels can have an emoji and be reordered.",
+        "es": "Categorías de canales (plegables) y tipos de canal: anuncios, normas, voz, multimedia, sugerencias, contador y destacados. Los canales pueden llevar emoji y cambiar de orden."
+      },
+      {
+        "type": "new",
+        "en": "Bots you can add to a server: Suggestions (votes and staff decisions), Counting, Starboard and Trivia (/trivia gives XP).",
+        "es": "Bots que puedes añadir a un servidor: Sugerencias (votos y decisión del staff), Contador, Destacados y Trivia (/trivia da XP)."
+      },
+      {
+        "type": "new",
+        "en": "Your own bots with the Bot API and Discord-compatible webhooks: tools that post to Discord can post to Nebulix.",
+        "es": "Tus propios bots con la Bot API y webhooks compatibles con Discord: las herramientas que publican en Discord pueden publicar en Nebulix."
+      },
+      {
+        "type": "new",
+        "en": "Tickets+: ticket types with their own button, questions and staff, a Tickets category, claiming, transcripts in a channel, ratings and stats.",
+        "es": "Tickets+: tipos de ticket con su botón, preguntas y staff, categoría Tickets, atender un ticket, transcripciones en un canal, valoraciones y estadísticas."
+      },
+      {
+        "type": "new",
+        "en": "Import from Discord: copy channels, categories, roles and permissions from a template link or JSON, start from Nebulix templates, and import channel messages exported with DiscordChatExporter.",
+        "es": "Importar de Discord: copia canales, categorías, roles y permisos con un enlace de plantilla o JSON, empieza con plantillas de Nebulix e importa mensajes exportados con DiscordChatExporter."
+      },
+      {
+        "type": "new",
+        "en": "Moderator applications: members apply with a form, managers review, accept (the role is given automatically) or reject with a note.",
+        "es": "Solicitudes de moderador: los miembros aplican con un formulario y los gestores las revisan, aceptan (el rol se da solo) o rechazan con una nota."
+      }
+    ]
+  },
+  {
     "v": "16.11",
     "date": "2026-11-28",
     "title": {

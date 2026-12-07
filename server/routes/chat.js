@@ -84,9 +84,10 @@ function serverView(sv, u) {
     myRole: sv.members[u.id] ? legacyRole(sv, u.id) : null, myRoles: (sv.members[u.id] || {}).roles || [], myPerms: [...perms], myTop: Number.isFinite(top) ? top : null,
     canManage: perms.has('manage_server') || perms.has('manage_channels') || perms.has('manage_roles'), canMod: MODISH.some((p) => perms.has(p)),
     roles: P.rolesView(sv), everyone: sv.everyone.slice(), members: allMembers(sv).length,
+    cats: (sv.cats || []).map((k) => ({ id: k.id, name: k.name })), modapp: !!(sv.modapp && sv.modapp.on),
     channels: sv.channels.map((id) => S.channels[id]).filter((ch) => ch && P.canView(sv, ch, u)).map((ch) => {
       const log = logOf(ch.id); const last = log.length ? log[log.length - 1].id : null;
-      return { id: ch.id, name: ch.name, topic: ch.topic, readOnly: !!ch.readOnly, slow: ch.slow || 0, last, private: P.isPrivate(ch), roles: P.isPrivate(ch) ? (ch.roles || []) : [] };
+      return { id: ch.id, name: ch.name, topic: ch.topic, readOnly: !!ch.readOnly, slow: ch.slow || 0, last, private: P.isPrivate(ch), roles: P.isPrivate(ch) ? (ch.roles || []) : [], kind: ch.kind || 'text', emoji: ch.emoji || '', cat: ch.cat || '', ticket: ch.ticket ? { open: !!ch.ticket.open } : null, count: ch.kind === 'count' && ch.count ? { n: ch.count.n, best: ch.count.best } : null };
     }),
   };
 }
@@ -221,6 +222,7 @@ function vcJoin(conn, u, chId) {
 // ---------------- routes ----------------
 module.exports = function register(r) {
   require('./community-routes')(r, { serverOf, channelOf, needMember, serverView, allMembers, isMod, vc, vcBroadcast, vcKick });
+  require('./community2-routes')(r, { serverOf, channelOf, needMember, serverView, allMembers });
   r.get('/api/servers/:id/voice', { auth: true, verified: true }, async (c) => {
     const sv = serverOf(c.params.id); needMember(sv, c.user);
     const rooms = {}; for (const id of sv.channels) { const ch = S.channels[id]; if (ch && P.canView(sv, ch, c.user) && vc.rooms.has(id)) rooms[id] = vcState(id); }
@@ -437,10 +439,11 @@ module.exports = function register(r) {
     P.need(sv, c.user, 'manage_channels', 'You cannot create channels');
     const name = String(c.body.name || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
     if (name.length < 2) throw new HttpError(400, 'bad_name', 'Channel name needs 2+ letters/numbers');
-    if (sv.channels.length >= 30) throw new HttpError(400, 'too_many', 'Up to 30 channels');
+    const C2 = require('../community2'); if (sv.channels.length >= C2.MAX_CHANNELS) throw new HttpError(400, 'too_many', `Up to ${C2.MAX_CHANNELS} channels`);
     const extra = { readOnly: !!c.body.readOnly };
     if (c.body.private) { extra.private = true; extra.roles = P.cleanChannelRoles(sv, c.body.roles); }
     const ch = createChannel(sv, name, V.str(c.body.topic || '', 0, 120) ? cleanText(c.body.topic || '') : '', extra);
+    C2.setChannelMeta(sv, ch, { kind: c.body.kind || 'text', emoji: c.body.emoji, cat: c.body.cat }); S.store.touch('channels');
     hub.pushMany(allMembers(sv), { t: 'server', id: sv.id });
     return { channel: ch };
   });
@@ -455,6 +458,7 @@ module.exports = function register(r) {
     if (b.private !== undefined) ch.private = !!b.private;
     if (b.roles !== undefined) ch.roles = P.cleanChannelRoles(sv, b.roles);
     if (!ch.private) ch.roles = [];
+    require('../community2').setChannelMeta(sv, ch, b);
     S.store.touch('channels'); hub.pushMany(allMembers(sv), { t: 'server', id: sv.id });
     return { ok: true };
   });
@@ -536,9 +540,14 @@ module.exports = function register(r) {
     }
     if (/@(everyone|here)\b/.test(content) && perms.has('mention_everyone')) viewers.forEach((i) => { if (/@everyone\b/.test(content) || hub.online(i)) mentions.add(i); });
     const CM = require('../community');
+    const C2 = require('../community2');
+    if (content && !at.length && !voice && !poll && C2.isCommand(sv, content)) return C2.command(sv, ch, u, content);
     if (content && !at.length && !voice && !poll && CM.isCommand(sv, content)) return CM.command(sv, ch, u, content);
     CM.automod(sv, ch, u, content, mentions.size);
+    const pre = C2.beforeMessage(sv, ch, u, content, !!(at.length || voice || poll));
+    if (pre && pre.message) return { message: pre.message };
     const msg = { id: msgId(), a: u.id, c: content, t: now() };
+    if (pre && pre.react) msg.rx = { [pre.react]: ['bot'] };
     if (at.length) msg.at = at;
     if (voice) msg.v = voice;
     if (poll) msg.p = require('./social').createPoll(ch.id, u.id, poll.q, poll.opts).id;
@@ -552,6 +561,7 @@ module.exports = function register(r) {
     hub.pushMany([...viewers], { t: 'msg', ch: ch.id, sv: sv.id, m: pm, u: publicUser(u), st: P.memberStyle(sv, u.id) });
     prog.award(u, 'msg');
     try { CM.giveXp(sv, ch, u); } catch (e) { console.error('[community] xp', e); }
+    if (pre && pre.after) { try { pre.after(); } catch (e) { console.error('[community+] after', e); } }
     return { message: pm };
   });
 
@@ -592,6 +602,7 @@ module.exports = function register(r) {
     if (!add && i >= 0) { arr.splice(i, 1); if (!arr.length) delete m.rx[emoji]; }
     S.store.touchLog('c_' + ch.id);
     hub.pushMany(P.viewersOf(sv, ch), { t: 'react', ch: ch.id, id: m.id, rx: m.rx });
+    if (add) { try { require('../community2').onReaction(sv, ch, m); } catch (e) { console.error('[community+] star', e); } }
     return { rx: m.rx };
   };
   r.put('/api/channels/:cid/messages/:mid/reactions/:emoji', { auth: true, verified: true, limit: [120, 60000, 'user'] }, react(true));

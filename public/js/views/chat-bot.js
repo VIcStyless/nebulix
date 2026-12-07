@@ -9,6 +9,7 @@ import { avatarEl } from '../cosmetics.js';
 import { richText } from '../rich.js';
 import { modal, field, switchEl, toast, toastErr, tabsEl, loading, emptyState, confirmBox } from '../ui.js';
 import { can, roleChip } from './chat-roles.js';
+import { renderBots, renderTickets2, renderApps, renderImport, ticketForm, applyModal } from './chat-plus.js';
 
 export const botUser = (m) => ({ id: 'bot', username: (m.b && m.b.n) || 'Nebubot', displayName: (m.b && m.b.n) || 'Nebubot', badges: [], eq: {}, system: true, bot: true, icon: (m.b && m.b.i) || '🤖' });
 // "<t:1700000000000>" in bot text → a local date
@@ -40,6 +41,10 @@ export function botExtras(m, { chId, go, onChannel, userOf }) {
           else if (r.role) toast((r.added ? t('Role added: {r}', { r: r.role }) : t('Role removed: {r}', { r: r.role })), 'good');
           else if (isGw) { m.gw = Object.assign({}, m.gw, { me: r.joined, n: r.entries }); toast(r.joined ? t('You entered the giveaway. Good luck!') : t('You left the giveaway.'), 'good'); el.textContent = (r.joined ? '✓ ' + t('Entered') : b.label) + ' · ' + r.entries; el.classList.toggle('on', r.joined); }
           else if (r.deleted) toast(t('Channel deleted'), 'good');
+          else if (r.form) { const sv = S.servers.find((x) => x.channels.some((c) => c.id === chId)); if (sv) ticketForm(sv, r.form, onChannel); }
+          else if (r.modapp) { const sv = S.servers.find((x) => x.channels.some((c) => c.id === chId)); if (sv) applyModal(sv); }
+          else if (r.ephemeral) toast(r.ephemeral, r.correct === false ? 'err' : 'good');
+          else if (r.rated) toast(t('Thanks for your rating!'), 'good');
         } catch (e) { toastErr(e); }
         el.disabled = false;
       } }, label);
@@ -50,10 +55,11 @@ export function botExtras(m, { chId, go, onChannel, userOf }) {
 }
 
 // ---------------- Bot & moderation panel ----------------
-export async function communityPanel(sv, { start = 'bot', onChannel } = {}) {
+export async function communityPanel(sv, { start = 'bot', onChannel, onChanged } = {}) {
   const isMgr = can(sv, 'manage_server'); const isMod = ['kick', 'ban', 'timeout', 'manage_messages'].some((p) => can(sv, p));
   const tabsList = [isMgr ? ['bot', t('Bot'), 'spark'] : null, isMgr ? ['welcome', t('Welcome'), 'smile'] : null, ['levels', t('Levels'), 'trophy'], isMgr ? ['automod', 'AutoMod', 'shield'] : null, isMgr ? ['cmds', t('Commands'), 'terminal'] : null,
-    ['tickets', t('Tickets'), 'mail'], can(sv, 'manage_roles') ? ['roles', t('Role buttons'), 'users'] : null, isMod ? ['log', t('Mod log'), 'clock'] : null, can(sv, 'ban') ? ['bans', t('Bans'), 'lock'] : null].filter(Boolean);
+    ['tickets', t('Tickets'), 'mail'], can(sv, 'manage_roles') ? ['roles', t('Role buttons'), 'users'] : null, isMod ? ['log', t('Mod log'), 'clock'] : null, can(sv, 'ban') ? ['bans', t('Bans'), 'lock'] : null,
+    ['bots', t('Bots'), 'bot'], isMgr || can(sv, 'manage_roles') ? ['apps', t('Applications'), 'inbox'] : null, isMgr ? ['import', t('Import'), 'download'] : null].filter(Boolean);
   let tab = tabsList.some((x) => x[0] === start) ? start : tabsList[0][0];
   const body = h('div.col.bt-panel'); let cfg = null; let help = [];
   if (isMgr) { try { const r = await api.get(`/api/servers/${sv.id}/bot`); cfg = r.bot; help = r.help; } catch (e) { toastErr(e); } }
@@ -65,6 +71,9 @@ export async function communityPanel(sv, { start = 'bot', onChannel } = {}) {
   const roleChecks = (selected, onToggle) => h('div.bt-chips', (sv.roles || []).map((r) => h('button.bt-chip' + (selected.includes(r.id) ? '.on' : ''), { type: 'button', onClick: () => onToggle(r.id) }, roleChip(r))));
 
   async function paint() {
+    if (tab === 'bots') return renderBots(body, sv, { onChannel: (id) => { onChannel && onChannel(id); mPromise.close(); }, onChanged });
+    if (tab === 'apps') return renderApps(body, sv);
+    if (tab === 'import') return renderImport(body, sv, { onChanged });
     if (tab === 'bot') {
       const name = h('input.input', { value: cfg.name, maxlength: 24 }); const ic = h('input.input', { value: cfg.icon, maxlength: 8, style: 'width:70px;text-align:center;font-size:20px' });
       mount(body, row(t('Server bot'), switchEl(cfg.on, (v) => save({ on: v })), t('Slash commands, welcome messages, levels, tickets and giveaways.')),
@@ -109,7 +118,7 @@ export async function communityPanel(sv, { start = 'bot', onChannel } = {}) {
     } else if (tab === 'tickets') {
       mount(body, loading()); let r; try { r = await api.get(`/api/servers/${sv.id}/tickets`); } catch (e) { mount(body, emptyState('alert', e.message)); return; }
       const pt = h('input.input', { placeholder: t('Support'), maxlength: 100 }); const px = h('textarea.input', { rows: 2, maxlength: 1000, placeholder: t('Need help from the staff? Press the button to open a private ticket.') }); let pch = '';
-      const staff = cfg ? cfg.tickets.staff : [];
+      const staff = cfg ? cfg.tickets.staff : []; const tk2El = h('div.col', { style: 'gap:8px' });
       mount(body,
         h('p.small.muted', t('A ticket is a private channel between one member and the staff. Members open one with the panel button or /ticket.')),
         h('div.bt-tks', r.tickets.length ? r.tickets.slice().reverse().map((x) => h('button.bt-tk' + (x.open ? '.open' : ''), { type: 'button', onClick: () => { onChannel && onChannel(x.id); mPromise.close(); } }, h('span', x.open ? '🎫' : '🔒'), h('b', '#' + x.name), h('span.grow.small.muted', r.users[x.by] ? '@' + r.users[x.by].username : ''), h('span.tiny.muted', fmt.dt(x.at)),
@@ -117,7 +126,8 @@ export async function communityPanel(sv, { start = 'bot', onChannel } = {}) {
         h('button.btn', { style: 'align-self:flex-start', onClick: async () => { try { const msg = await api.post(`/api/channels/${sv.channels.find((c) => !c.private && !c.readOnly).id}/messages`, { content: '/ticket' }); if (msg.channel) { onChannel && onChannel(msg.channel); mPromise.close(); } } catch (e) { toastErr(e); } } }, '🎫 ' + t('Open a ticket')),
         isMgr ? [h('hr'), h('h4', t('Ticket settings')), h('div.field', h('label', t('Staff roles that see every ticket')), roleChecks(staff, (id) => save({ tickets: { staff: staff.includes(id) ? staff.filter((x) => x !== id) : [...staff, id] } }))),
           h('h4', t('Post a ticket panel')), field(t('Channel'), chSel('', (v) => { pch = v; }, t('Pick a channel'))), field(t('Title'), pt), field(t('Text'), px),
-          h('button.btn.primary', { style: 'align-self:flex-start', onClick: async () => { if (!pch) return toast(t('Pick a channel'), 'info'); try { await api.post(`/api/servers/${sv.id}/panels`, { kind: 'ticket', ch: pch, title: pt.value, text: px.value }); toast(t('Panel posted'), 'good'); } catch (e) { toastErr(e); } } }, t('Post panel'))] : null);
+          h('button.btn.primary', { style: 'align-self:flex-start', onClick: async () => { if (!pch) return toast(t('Pick a channel'), 'info'); try { await api.post(`/api/servers/${sv.id}/panels`, { kind: 'ticket', ch: pch, title: pt.value, text: px.value }); toast(t('Panel posted'), 'good'); } catch (e) { toastErr(e); } } }, t('Post panel'))] : null, tk2El);
+      renderTickets2(tk2El, sv, { onChannel: (id) => { onChannel && onChannel(id); mPromise.close(); } });
     } else if (tab === 'roles') {
       let pch = ''; const sel = []; const pt = h('input.input', { placeholder: t('Pick your roles'), maxlength: 100 }); const px = h('textarea.input', { rows: 2, maxlength: 1000 });
       const chips = h('div'); const paintChips = () => mount(chips, roleChecks(sel, (id) => { const i = sel.indexOf(id); if (i >= 0) sel.splice(i, 1); else if (sel.length < 10) sel.push(id); paintChips(); }));

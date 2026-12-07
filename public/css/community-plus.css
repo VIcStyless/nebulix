@@ -1,0 +1,35 @@
+/* Community+ (16.12): categories, channel types, bots, tickets+, applications, Discord import */
+.cm-cat { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 2px; padding: 2px 8px; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; text-align: left; }
+.cm-cat:hover { color: var(--text); } .cm-cat svg { transition: transform .15s; } .cm-cat.closed svg { transform: rotate(-90deg); }
+.cm-chemoji { width: 15px; text-align: center; font-size: 14px; line-height: 1; } .cm-chemoji.big { width: 22px; font-size: 19px; }
+.cm-ch.closedtk .cm-chbtn { opacity: .55; }
+.cm-addrow { align-items: center; gap: 2px; } .cm-addrow .cm-addch { flex: 1; }
+.cm-botpill.imp { background: #64748b !important; }
+.cp-layout .cp-group { border: 1px solid var(--border, #ffffff14); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cp-ghead { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; } .cp-ghead .input { flex: 1; }
+.cp-ch { display: flex; gap: 8px; align-items: center; padding: 3px 4px; border-radius: 8px; } .cp-ch:hover { background: var(--hover); }
+.cp-ch select { max-width: 150px; }
+.cp-bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.cp-bot .grow { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cp-bot { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--border, #ffffff14); background: var(--soft, #ffffff06); }
+.cp-bot.on { border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+.cp-bicon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; font-size: 22px; border-radius: 12px; background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.cp-bicon.sm { width: 32px; height: 32px; font-size: 17px; border-radius: 10px; }
+.cp-dev { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; border: 1px solid var(--border, #ffffff14); }
+.cp-new { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px dashed var(--border, #ffffff22); }
+.cp-secret { padding: 8px 10px; border-radius: 8px; background: var(--soft, #ffffff0a); word-break: break-all; font-size: 12px; user-select: all; }
+.cp-docs summary { cursor: pointer; font-weight: 700; margin-top: 10px; } .cp-docs pre { white-space: pre-wrap; background: var(--soft, #ffffff08); padding: 10px; border-radius: 10px; overflow-x: auto; }
+.cp-type { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 1px solid var(--border, #ffffff14); }
+.cp-stats { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--soft, #ffffff08); }
+.cp-stats > div { display: flex; flex-direction: column; } .cp-stats b { font-size: 1.25rem; }
+.cp-cfg { display: flex; flex-direction: column; gap: 8px; }
+.cp-app { border: 1px solid var(--border, #ffffff14); border-radius: 12px; padding: 8px 10px; }
+.cp-app.pending { border-color: color-mix(in oklab, #f59e0b 50%, transparent); }
+.cp-app summary { display: flex; gap: 8px; align-items: center; cursor: pointer; list-style: none; flex-wrap: wrap; } .cp-app summary::-webkit-details-marker { display: none; }
+.cp-answers { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; } .cp-answers p { margin: 2px 0 0; white-space: pre-wrap; }
+.cp-prev { padding: 8px 10px; border-radius: 10px; background: var(--soft, #ffffff08); }
+.cp-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.cp-tpl { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border-radius: 14px; border: 1px solid var(--border, #ffffff14); background: var(--soft, #ffffff06); color: inherit; cursor: pointer; } .cp-tpl span { font-size: 28px; } .cp-tpl:hover { border-color: var(--accent); }
+.cp-plan { display: flex; flex-direction: column; gap: 8px; }
+.cp-tree { max-height: 260px; overflow: auto; padding: 8px; border-radius: 10px; background: var(--soft, #ffffff06); }
+.cp-tree .cp-cat { margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
