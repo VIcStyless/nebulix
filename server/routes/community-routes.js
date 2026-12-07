@@ -18,7 +18,7 @@ module.exports = function register(r, H) {
   r.patch('/api/servers/:id/bot', { auth: true, verified: true, limit: [60, 600000, 'user'] }, async (c) => { const sv = serverOf(c.params.id); needMember(sv, c.user); manager(sv, c.user); return { bot: CM.setCfg(sv, c.body || {}) }; });
   r.get('/api/servers/:id/commands', { auth: true, verified: true }, async (c) => {
     const sv = serverOf(c.params.id); needMember(sv, c.user); const cfg = CM.cfgOf(sv); const p = P.permsOf(sv, c.user); const mod = ['timeout', 'manage_messages'].some((x) => p.has(x));
-    return { on: cfg.on, bot: { n: cfg.name, i: cfg.icon }, builtin: CM.HELP.filter(([, d]) => mod || !/\(mods\)/.test(d)), custom: Object.keys(cfg.cmds) };
+    return { on: cfg.on, bot: { n: cfg.name, i: cfg.icon }, builtin: CM.HELP.filter(([, d]) => mod || !/\(mods\)/.test(d)).concat(require('../community2').addonHelp(sv)), custom: Object.keys(cfg.cmds) };
   });
 
   // ---- levels ----

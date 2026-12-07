@@ -156,6 +156,7 @@ function closeTicket(sv, ch, u) {
   tk.open = false; tk.closed = now(); tk.closedBy = u.id; ch.readOnly = true; ch.name = ch.name.replace(/^[^-]+-/, 'closed-'); S.store.touch('channels');
   botSay(sv, ch, '', { em: { title: T(sv, '🔒 Ticket closed', '🔒 Ticket cerrado'), color: '#64748b', desc: T(sv, `Closed by @${u.username}. The staff can download the transcript or delete the channel.`, `Cerrado por @${u.username}. El staff puede descargar la transcripción o borrar el canal.`) }, bt: [{ id: 'ticket_reopen', label: T(sv, '🔓 Reopen', '🔓 Reabrir'), style: 'ghost' }, { id: 'ticket_delete', label: T(sv, '🗑 Delete channel', '🗑 Borrar canal'), style: 'danger' }] });
   modlog(sv, u.id, 'ticket_close', tk.by, '#' + ch.name);
+  try { require('./community2').afterClose(sv, ch, u); } catch (e) { console.error('[community+] close', e); }
   hub.pushMany(P.viewersOf(sv, ch), { t: 'server', id: sv.id });
 }
 function transcript(sv, ch) {
@@ -183,7 +184,7 @@ function button(sv, ch, m, u, id) {
     const mem = sv.members[u.id]; const has = (mem.roles || []).includes(rid2); mem.roles = has ? mem.roles.filter((x) => x !== rid2) : [...(mem.roles || []), rid2]; S.store.touch('servers');
     hub.pushMany([u.id], { t: 'server', id: sv.id }); return { role: role.name, added: !has };
   }
-  throw new HttpError(404, 'no_button', 'Unknown button');
+  return require('./community2').button(sv, ch, m, u, id);
 }
 
 // ---- slash commands (run instead of posting the text) ----

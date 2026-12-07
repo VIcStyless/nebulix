@@ -11,6 +11,7 @@ import { toast, toastErr, confirmBox, promptBox, modal, openMenu, emptyState, lo
 import { loadServers, markRead, serverUnread, serverMentions } from '../servers.js';
 import { serverSettingsModal, assignRolesModal, privacyFields, can, outranks, roleIdx } from './chat-roles.js';
 import { botUser, botExtras, communityPanel } from './chat-bot.js';
+import { chIcon, chLabel, channelFields, layoutModal, applyModal, importWizard } from './chat-plus.js';
 import { actText, statusText } from '../status.js';
 import * as voice from '../voice.js';
 import * as vroom from '../voice-room.js';
@@ -33,7 +34,8 @@ function build(root, go) {
   // on a phone the member list covers the chat, so it starts closed
   let membersOpen = ls('cm.members') !== false && innerWidth > 760; let members = null; let membersFor = null; let groles = [];
   let shown = false; let replyTo = null; let editing = null; let pending = []; let sending = false; let stick = true;
-  let lastSig = ''; const chSig = (ch) => [ch.id, ch.name, ch.topic, ch.readOnly, ch.slow, ch.private].join('|');
+  const collapsed = new Set(ls('cm.cats') || []);
+  let lastSig = ''; const chSig = (ch) => [ch.id, ch.name, ch.topic, ch.readOnly, ch.slow, ch.private, ch.kind, ch.emoji].join('|');
   let msgsEl = null, typingEl = null, composerBox = null, newPill = null, ta = null, sendBtn = null, extraBox = null;
   const msgSeen = new Set(); let msgPrimed = false; // animate only messages that arrive after the first paint
 
@@ -89,17 +91,28 @@ function build(root, go) {
     mount(chanCol,
       h('button.cm-svhead', { type: 'button', 'aria-label': t('Server menu'), onClick: (e) => serverMenu(e.currentTarget) }, h('span.cm-svname', sv.name), sv.official ? h('span.pill.pro', t('Official')) : null, icon('more', 18)),
       sv.desc ? h('div.tiny.muted.cm-svdesc', sv.desc) : null,
-      h('div.cm-chlist', sv.channels.map((ch) => {
+      h('div.cm-chlist', groupChannels(sv).map(([cat, list]) => [cat ? h('button.cm-cat' + (collapsed.has(cat.id) ? '.closed' : ''), { type: 'button', onClick: () => { if (collapsed.has(cat.id)) collapsed.delete(cat.id); else collapsed.add(cat.id); ls('cm.cats', [...collapsed]); paintChannels(); } }, icon('down', 11), h('span.grow', cat.name), list.some((c) => S.mentions[c.id]) ? h('span.nd') : null) : null,
+        cat && collapsed.has(cat.id) ? list.filter((c) => c.id === chId).map(chRow) : list.map(chRow)])),
+      can(sv, 'manage_channels') ? h('div.row.cm-addrow', h('button.btn.sm.ghost.cm-addch', { type: 'button', onClick: createChannel }, icon('plus', 15), t('Add channel')), h('button.btn.sm.ghost.icon', { type: 'button', title: t('Categories and order'), 'aria-label': t('Categories and order'), onClick: () => layoutModal(sv, async () => { await loadServers(); paintChannels(); }) }, icon('layers', 15))) : null);
+  }
+  function groupChannels(sv) {
+    const out = [[null, sv.channels.filter((c) => !c.cat || !(sv.cats || []).some((k) => k.id === c.cat))]];
+    for (const k of sv.cats || []) out.push([k, sv.channels.filter((c) => c.cat === k.id)]);
+    return out.filter(([k, l]) => l.length || (k && can(sv, 'manage_channels')));
+  }
+  function chRow(ch) {
+      const sv = curSv();
+      {
         const men = S.mentions[ch.id] || 0; const un = S.unread[ch.id] > 0;
-        const row = h('div.cm-ch' + (ch.id === chId ? '.on' : '') + (un ? '.unread' : ''), { 'data-ch': ch.id },
-          h('button.cm-chbtn', { type: 'button', title: ch.topic || ch.name, onClick: () => selectChannel(ch.id) }, icon(ch.readOnly ? 'lock' : 'hash', 15), h('span.grow', ch.name), ch.private ? h('span.cm-priv', { title: t('Private channel') }, icon('lock', 12)) : null, men ? h('span.nb.inl', men) : null),
+        const row = h('div.cm-ch' + (ch.id === chId ? '.on' : '') + (un ? '.unread' : '') + (ch.ticket && !ch.ticket.open ? '.closedtk' : ''), { 'data-ch': ch.id },
+          h('button.cm-chbtn', { type: 'button', title: ch.topic || ch.name, onClick: () => selectChannel(ch.id) }, ch.emoji ? h('span.cm-chemoji', ch.emoji) : icon(chIcon(ch), 15), h('span.grow', ch.name), ch.kind === 'count' && ch.count ? h('span.tiny.muted', String(ch.count.n)) : null, ch.private ? h('span.cm-priv', { title: t('Private channel') }, icon('lock', 12)) : null, men ? h('span.nb.inl', men) : null),
           can(sv, 'manage_channels') ? h('button.cm-chcfg', { type: 'button', 'aria-label': t('Channel settings'), onClick: () => channelSettings(ch) }, icon('gear', 14)) : null);
         const vu = vroom.rooms.get(ch.id) || [];
         return [row, vu.length ? h('div.cm-vc', { onClick: () => vroom.join(ch.id, ch.name), title: t('Join voice') }, vu.map((x) => { const pu = S.userCache[x.id] || { id: x.id, username: '?' }; return h('span.cm-vcu' + (vroom.isSpeaking(x.id) ? '.talk' : ''), avatarEl(pu, { size: 18, frame: false }), h('span.ellipsis', pu.displayName || pu.username), x.muted ? icon('micoff', 11) : null); })) : null];
-      })),
-      can(sv, 'manage_channels') ? h('button.btn.sm.ghost.cm-addch', { type: 'button', onClick: createChannel }, icon('plus', 15), t('Add channel')) : null);
+      }
   }
 
+  async function refreshSv() { await loadServers().catch(() => {}); paintServers(); paintChannels(); }
   async function loadVoice(id) {
     try { const r = await api.get(`/api/servers/${id}/voice`, { quiet: true }); for (const u of Object.values(r.users)) if (u) seen(u); for (const [ch, list] of Object.entries(r.rooms)) vroom.rooms.set(ch, list); paintChannels(); } catch {}
   }
@@ -111,9 +124,14 @@ function build(root, go) {
       { label: t('Mark all as read'), icon: 'check', onClick: () => { sv.channels.forEach((c) => markRead(c.id, c.last)); paintServers(); paintChannels(); } },
       { label: t('Levels'), icon: 'trophy', onClick: () => communityPanel(sv, { start: 'levels', onChannel: openChannelSoon }) },
       { label: t('Tickets'), icon: 'mail', onClick: () => communityPanel(sv, { start: 'tickets', onChannel: openChannelSoon }) },
+      { label: t('Bots'), icon: 'bot', onClick: () => communityPanel(sv, { start: 'bots', onChannel: openChannelSoon, onChanged: refreshSv }) },
+      sv.modapp && sv.myRole === 'member' ? { label: t('Apply for moderator'), icon: 'shield', onClick: () => applyModal(sv) } : null,
+      can(sv, 'manage_server') || can(sv, 'manage_roles') ? { label: t('Moderator applications'), icon: 'inbox', onClick: () => communityPanel(sv, { start: 'apps', onChannel: openChannelSoon }) } : null,
       can(sv, 'manage_server') || can(sv, 'manage_messages') || can(sv, 'ban') || can(sv, 'kick') || can(sv, 'timeout') ? { label: t('Bot & moderation'), icon: 'spark', onClick: () => communityPanel(sv, { onChannel: openChannelSoon }) } : null,
       can(sv, 'manage_channels') || can(sv, 'manage_server') || can(sv, 'manage_roles') ? { hr: true } : null,
       can(sv, 'manage_channels') ? { label: t('Add channel'), icon: 'plus', onClick: createChannel } : null,
+      can(sv, 'manage_channels') ? { label: t('Categories and order'), icon: 'layers', onClick: () => layoutModal(sv, refreshSv) } : null,
+      can(sv, 'manage_server') ? { label: t('Import from Discord'), icon: 'download', onClick: () => communityPanel(sv, { start: 'import', onChannel: openChannelSoon, onChanged: refreshSv }) } : null,
       can(sv, 'manage_server') || can(sv, 'manage_roles') ? { label: t('Server settings'), icon: 'gear', onClick: serverSettings } : null,
       can(sv, 'manage_roles') ? { label: t('Roles'), icon: 'shield', onClick: serverSettings } : null,
       sv.myRole !== 'owner' && !sv.official ? { hr: true } : null,
@@ -160,7 +178,7 @@ function build(root, go) {
     mount(mainCol,
       h('div.dm-head.cm-head',
         h('button.btn.ghost.icon.dm-back', { type: 'button', 'aria-label': t('Back'), onClick: () => wrap.classList.remove('open') }, icon('back', 20)),
-        icon(ch.readOnly ? 'lock' : 'hash', 20), h('div.grow', { style: 'min-width:0' }, h('b', ch.name), ch.topic ? h('div.tiny.muted.cm-topic', ch.topic) : null),
+        ch.emoji ? h('span.cm-chemoji.big', ch.emoji) : icon(chIcon(ch), 20), h('div.grow', { style: 'min-width:0' }, h('b', ch.name), ch.topic ? h('div.tiny.muted.cm-topic', ch.topic) : null),
         ch.slow ? h('span.pill', { title: t('Slowmode') }, icon('clock', 13), ' ' + ch.slow + 's') : null,
         vcBtn(ch),
         h('button.btn.ghost.icon', { type: 'button', 'aria-label': t('Search messages'), title: t('Search messages'), onClick: () => searchModal(ch) }, icon('search', 18)),
@@ -230,7 +248,7 @@ function build(root, go) {
     const imgs = (m.at || []).length ? h('div.cm-imgs', m.at.map((a) => { const im = h('img.cm-img', { src: a.url, alt: t('Image'), loading: 'lazy', onClick: () => viewImage(a.url) }); im.addEventListener('load', () => { if (stick && msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight; }); return im; })) : null;
     const rx = Object.entries(m.rx || {}).length ? h('div.cm-rxs', Object.entries(m.rx).map(([e, ids]) => h('button.cm-rx' + (ids.includes(S.me.id) ? '.me' : ''), { type: 'button', title: ids.map((i) => userOf(i).displayName || userOf(i).username).slice(0, 12).join(', '), onClick: () => toggleReact(m, e) }, h('span', e), h('b', ids.length)))) : null;
     const head = grouped ? null : h('div.cm-meta',
-      bot ? [h('b.cm-sysname.cm-botname', u.displayName), h('span.pill.cm-botpill', '✓ BOT')] : sys ? h('b.cm-sysname', 'Nebulix') : (() => { const st = styleOf(m.a); return h('button.cm-uname', { type: 'button', onClick: open, style: st && st.color ? `color:${st.color}` : null }, nameEl(u), st && st.icon ? h('span.cm-ricon', { title: t('Role') }, st.icon) : null); })(),
+      bot ? [h('b.cm-sysname.cm-botname', u.displayName), h('span.pill.cm-botpill' + (m.b && m.b.k === 'imp' ? '.imp' : ''), m.b && m.b.k === 'imp' ? t('IMPORTED') : m.b && m.b.k === 'hook' ? 'WEBHOOK' : m.b && m.b.k === 'app' ? 'BOT' : '✓ BOT')] : sys ? h('b.cm-sysname', 'Nebulix') : (() => { const st = styleOf(m.a); return h('button.cm-uname', { type: 'button', onClick: open, style: st && st.color ? `color:${st.color}` : null }, nameEl(u), st && st.icon ? h('span.cm-ricon', { title: t('Role') }, st.icon) : null); })(),
       bot ? null : sys ? h('span.pill.pro', t('System')) : badgesEl(u, { max: 4 }), h('span.tiny.muted.cm-time', { title: fmt.dt(m.t) }, fmt.time(m.t)));
     return h('div.cm-msg' + (grouped ? '.grouped' : '') + (mentioned ? '.mentioned' : '') + (mine ? '.mine' : '') + (bot ? '.bot' : '') + (m.eph ? '.eph' : ''), { 'data-id': m.id, onClick: (e) => { if (matchMedia('(pointer: coarse)').matches && !e.target.closest('button, a, img')) e.currentTarget.classList.toggle('sel'); } },
       grouped ? h('div.cm-gutter', h('span.tiny.muted.cm-time', { title: fmt.dt(m.t) }, fmt.time(m.t))) : h('button.cm-ava', { type: 'button', 'aria-label': u.displayName || u.username, onClick: open }, bot ? h('span.ava.sysava.botava', u.icon) : sys ? h('span.ava.sysava', logoMark(26)) : avatarEl(u, { size: 40 })),
@@ -522,20 +540,23 @@ function build(root, go) {
   // Server icons are now monograms generated from the name; the stored icon field is kept for older clients.
   function iconPicker(initial) { const el = h('span', { style: 'display:none' }); el.get = () => initial || ICONS[0]; el.hidden = true; return el; }
   async function addServer() {
-    let mode = 'create'; let out = null;
+    let mode = 'create'; let out = null; let goImport = false;
     const name = h('input.input', { maxlength: '32', placeholder: t('My awesome squad'), 'aria-label': t('Server name') }); const desc = h('input.input', { maxlength: '200', placeholder: t('What is this server about?'), 'aria-label': t('Description') });
     const ic = iconPicker('🎮'); const code = h('input.input', { placeholder: t('Paste an invite code'), 'aria-label': t('Invite code'), spellcheck: 'false' });
     const createBox = h('div.col', field(t('Server name'), name), ic, field(t('Description (optional)'), desc));
     const joinBox = h('div.col', { style: 'display:none' }, field(t('Invite code'), code), h('p.small.muted', t('Ask a friend for an invite from their server menu. Codes last 7 days.')));
-    const seg = segEl([['create', t('Create')], ['join', t('Join with a code')]], 'create', (v) => { mode = v; createBox.style.display = v === 'create' ? '' : 'none'; joinBox.style.display = v === 'join' ? '' : 'none'; });
+    const importBox = h('div.col', { style: 'display:none;gap:8px' }, h('p.small.muted', t('Copy the channels, categories and roles of a Discord server, or start from a ready-made template.')), h('p.small', t('Press Continue to open the importer.')));
+    const seg = segEl([['create', t('Create')], ['join', t('Join with a code')], ['import', t('Import')]], 'create', (v) => { mode = v; createBox.style.display = v === 'create' ? '' : 'none'; joinBox.style.display = v === 'join' ? '' : 'none'; importBox.style.display = v === 'import' ? '' : 'none'; });
     const err = h('div.error.small');
-    await modal({ title: t('Add a server'), body: h('div.col', seg, createBox, joinBox, err), actions: [{ label: t('Cancel'), value: null }, { label: t('Continue'), kind: 'primary', onClick: async () => {
+    await modal({ title: t('Add a server'), body: h('div.col', seg, createBox, joinBox, importBox, err), actions: [{ label: t('Cancel'), value: null }, { label: t('Continue'), kind: 'primary', onClick: async () => {
       err.textContent = '';
+      if (mode === 'import') { goImport = true; return; }
       try {
         if (mode === 'create') { if (name.value.trim().length < 2) { err.textContent = t('Server name must be 2-32 characters'); return false; } out = (await api.post('/api/servers', { name: name.value.trim(), icon: ic.get(), desc: desc.value.trim() })).server; }
         else { if (!code.value.trim()) { err.textContent = t('Paste an invite code'); return false; } out = (await api.post('/api/servers/join', { code: code.value.trim() })).server; }
       } catch (e) { err.textContent = e.message; return false; }
     } }] });
+    if (goImport) { importWizard(null, async (sv2) => { await loadServers().catch(() => {}); paintServers(); if (sv2) selectServer(sv2.id); }); return; }
     if (out) { await loadServers(); toast(mode === 'create' ? t('Server created!') : t('Joined {n}!', { n: out.name }), 'good'); await selectServer(out.id); }
   }
   async function discover() {
@@ -568,19 +589,19 @@ function build(root, go) {
   async function createChannel() {
     const sv = curSv(); if (!sv) return; let made = null;
     const name = h('input.input', { maxlength: '24', placeholder: t('new-channel'), 'aria-label': t('Channel name') }); const topic = h('input.input', { maxlength: '120', placeholder: t('What is this channel for?'), 'aria-label': t('Topic') }); const ro = switchEl(false, null, t('Read-only')); const err = h('div.error.small');
-    const pv = privacyFields(sv, {});
-    await modal({ title: t('Create a channel'), cls: 'narrow', body: h('div.col', field(t('Channel name'), name), field(t('Topic (optional)'), topic), h('div.setting', h('div.grow', t('Read-only (only moderators can post)')), ro), pv, err),
-      actions: [{ label: t('Cancel'), value: null }, { label: t('Create'), kind: 'primary', onClick: async () => { try { made = (await api.post(`/api/servers/${sv.id}/channels`, Object.assign({ name: name.value, topic: topic.value.trim(), readOnly: ro.input.checked }, pv.get()))).channel; } catch (e) { err.textContent = e.message; return false; } } }] });
+    const pv = privacyFields(sv, {}); const cf = channelFields(sv, {});
+    await modal({ title: t('Create a channel'), cls: 'narrow', body: h('div.col', field(t('Channel name'), name), cf, field(t('Topic (optional)'), topic), h('div.setting', h('div.grow', t('Read-only (only moderators can post)')), ro), pv, err),
+      actions: [{ label: t('Cancel'), value: null }, { label: t('Create'), kind: 'primary', onClick: async () => { try { made = (await api.post(`/api/servers/${sv.id}/channels`, Object.assign({ name: name.value, topic: topic.value.trim(), readOnly: ro.input.checked }, pv.get(), cf.get()))).channel; } catch (e) { err.textContent = e.message; return false; } } }] });
     if (made) { await loadServers(); selectChannel(made.id); }
   }
   async function channelSettings(ch) {
     const sv = curSv(); let gone = false; let p;
     const topic = h('input.input', { value: ch.topic || '', maxlength: '120', 'aria-label': t('Topic') }); const ro = switchEl(ch.readOnly, null, t('Read-only'));
     const slow = h('select.select', { 'aria-label': t('Slowmode') }, SLOW.map(([v, l]) => h('option', { value: v, selected: v === ch.slow }, t(l)))); const err = h('div.error.small');
-    const pv = privacyFields(sv, ch);
-    p = modal({ title: '# ' + ch.name, cls: 'narrow', body: h('div.col', field(t('Topic'), topic), h('div.setting', h('div.grow', t('Read-only (only moderators can post)')), ro), field(t('Slowmode'), slow), pv,
+    const pv = privacyFields(sv, ch); const cf = channelFields(sv, ch); const nameIn = h('input.input', { value: ch.name, maxlength: '24', 'aria-label': t('Channel name') });
+    p = modal({ title: '# ' + chLabel(ch), cls: 'narrow', body: h('div.col', ch.ticket ? null : field(t('Channel name'), nameIn), cf, field(t('Topic'), topic), h('div.setting', h('div.grow', t('Read-only (only moderators can post)')), ro), field(t('Slowmode'), slow), pv,
       sv.channels.length > 1 ? h('div.cm-danger', h('div.grow', h('b', t('Delete channel'))), h('button.btn.danger.sm', { type: 'button', onClick: async () => { if (await confirmBox(t('Delete #{n} and all its messages?', { n: ch.name }), { danger: true, ok: t('Delete') })) { try { await api.del(`/api/channels/${ch.id}`); gone = true; p.close(); } catch (e) { toastErr(e); } } } }, icon('trash', 15), t('Delete'))) : null, err),
-      actions: [{ label: t('Cancel'), value: null }, { label: t('Save'), kind: 'primary', onClick: async () => { try { await api.patch(`/api/channels/${ch.id}`, Object.assign({ topic: topic.value.trim(), readOnly: ro.input.checked, slow: Number(slow.value) }, pv.get())); } catch (e) { err.textContent = e.message; return false; } }, value: 'saved' }] });
+      actions: [{ label: t('Cancel'), value: null }, { label: t('Save'), kind: 'primary', onClick: async () => { try { await api.patch(`/api/channels/${ch.id}`, Object.assign({ topic: topic.value.trim(), readOnly: ro.input.checked, slow: Number(slow.value), name: ch.ticket ? undefined : nameIn.value }, pv.get(), cf.get())); } catch (e) { err.textContent = e.message; return false; } }, value: 'saved' }] });
     const r = await p;
     if (gone) { await loadServers(); if (chId === ch.id) { const f = curSv() && curSv().channels[0]; if (f) selectChannel(f.id); } else { paintChannels(); } return; }
     if (r === 'saved') { await loadServers(); paintChannels(); paintMain(); paintMsgs('bottom'); }
