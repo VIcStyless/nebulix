@@ -33,3 +33,28 @@
 .cp-plan { display: flex; flex-direction: column; gap: 8px; }
 .cp-tree { max-height: 260px; overflow: auto; padding: 8px; border-radius: 10px; background: var(--soft, #ffffff06); }
 .cp-tree .cp-cat { margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+/* Community 3 (16.13): staff, events, insights, entry rules, developer mode */
+.cx-apply { display: flex; align-items: center; gap: 10px; margin: 6px 8px 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); background: linear-gradient(120deg, color-mix(in oklab, var(--accent) 22%, transparent), color-mix(in oklab, #22c55e 12%, transparent)); color: var(--text); cursor: pointer; text-align: left; }
+.cx-apply > span:first-child { font-size: 22px; } .cx-apply .grow { display: flex; flex-direction: column; } .cx-apply .tiny { color: var(--muted); } .cx-apply:hover { filter: brightness(1.12); }
+.cx-staffpill { margin: 4px 8px; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; background: color-mix(in oklab, #ef4444 16%, transparent); color: var(--text); }
+.cx-evstrip { display: flex; align-items: center; gap: 6px; width: calc(100% - 16px); margin: 4px 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid color-mix(in oklab, #ec4899 40%, transparent); background: color-mix(in oklab, #ec4899 12%, transparent); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
+.cx-events { display: flex; flex-direction: column; gap: 8px; }
+.cx-ev { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--border, #ffffff14); } .cx-ev.live { border-color: #ef4444; }
+.cx-evico { width: 42px; height: 42px; display: grid; place-items: center; font-size: 22px; border-radius: 12px; background: color-mix(in oklab, #ec4899 16%, transparent); flex: none; }
+.cx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; align-items: start; }
+.cx-tile { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: var(--soft, #ffffff08); } .cx-tile b { font-size: 1.4rem; }
+.cx-bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding: 6px 0; }
+.cx-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.cx-bar i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; min-height: 2px; } .cx-bar span { font-size: 9px; white-space: nowrap; }
+.cx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 700px) { .cx-cols { grid-template-columns: 1fr; } }
+.cx-top { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; } .cx-top li { display: flex; gap: 8px; align-items: center; }
+.cx-screen { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin: 8px; border-radius: 14px; border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent); background: var(--soft, #ffffff08); }
+.cx-sh { display: flex; gap: 6px; align-items: center; } .cx-rules { white-space: pre-wrap; max-height: 180px; overflow: auto; }
+.cx-screen .btn { align-self: flex-start; }
+.cx-json { white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto; background: var(--soft, #ffffff08); padding: 10px; border-radius: 10px; font-size: 12px; }
+.cx-ids { display: flex; flex-direction: column; gap: 2px; } .cx-idrow { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; font-size: 13px; } .cx-idrow:hover { background: var(--hover); } .cx-idrow code { font-size: 12px; opacity: .8; }
+.sf .sf-card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 16px; border: 1px solid var(--border, #ffffff14); background: var(--soft, #ffffff06); }
+.sf .sf-card.ok { border-color: color-mix(in oklab, #22c55e 45%, transparent); } .sf .sf-card.form { flex-direction: column; } .sf .sf-card h3 { margin: 0 0 4px; }
+.sf .sf-big { font-size: 34px; line-height: 1; }
+.sf-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.sf-mem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; border: 1px solid var(--border, #ffffff14); background: none; color: inherit; cursor: pointer; } .sf-mem:hover { border-color: var(--accent); }

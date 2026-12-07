@@ -232,6 +232,7 @@ module.exports = function register(r) {
     if (t.role === 'owner') throw new HttpError(400, 'owner', 'The owner role cannot be changed');
     if (!ROLES.includes(c.body.role)) throw new HttpError(400, 'bad_role', 'Unknown role');
     t.role = c.body.role; S.store.touch('users'); audit('role', c.user.id, `${t.username} -> ${t.role}`);
+    try { require('../community3').syncStaff(t); } catch (e) { console.error('[community3] sync', e); }
     hub.push(t.id, { t: 'me', user: require('../state').selfUser(t) });
     return { user: adminView(t) };
   });

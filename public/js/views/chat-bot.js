@@ -10,6 +10,7 @@ import { richText } from '../rich.js';
 import { modal, field, switchEl, toast, toastErr, tabsEl, loading, emptyState, confirmBox } from '../ui.js';
 import { can, roleChip } from './chat-roles.js';
 import { renderBots, renderTickets2, renderApps, renderImport, ticketForm, applyModal } from './chat-plus.js';
+import { renderEvents, renderInsights, renderScreen, renderDev, devOn } from './chat-more.js';
 
 export const botUser = (m) => ({ id: 'bot', username: (m.b && m.b.n) || 'Nebubot', displayName: (m.b && m.b.n) || 'Nebubot', badges: [], eq: {}, system: true, bot: true, icon: (m.b && m.b.i) || '🤖' });
 // "<t:1700000000000>" in bot text → a local date
@@ -59,7 +60,8 @@ export async function communityPanel(sv, { start = 'bot', onChannel, onChanged }
   const isMgr = can(sv, 'manage_server'); const isMod = ['kick', 'ban', 'timeout', 'manage_messages'].some((p) => can(sv, p));
   const tabsList = [isMgr ? ['bot', t('Bot'), 'spark'] : null, isMgr ? ['welcome', t('Welcome'), 'smile'] : null, ['levels', t('Levels'), 'trophy'], isMgr ? ['automod', 'AutoMod', 'shield'] : null, isMgr ? ['cmds', t('Commands'), 'terminal'] : null,
     ['tickets', t('Tickets'), 'mail'], can(sv, 'manage_roles') ? ['roles', t('Role buttons'), 'users'] : null, isMod ? ['log', t('Mod log'), 'clock'] : null, can(sv, 'ban') ? ['bans', t('Bans'), 'lock'] : null,
-    ['bots', t('Bots'), 'bot'], isMgr || can(sv, 'manage_roles') ? ['apps', t('Applications'), 'inbox'] : null, isMgr ? ['import', t('Import'), 'download'] : null].filter(Boolean);
+    ['bots', t('Bots'), 'bot'], isMgr || can(sv, 'manage_roles') ? ['apps', t('Applications'), 'inbox'] : null, isMgr ? ['import', t('Import'), 'download'] : null,
+    ['events', t('Events'), 'calendar'], isMgr ? ['insights', t('Insights'), 'chart'] : null, isMgr ? ['screen', t('Entry rules'), 'book'] : null, devOn() && (isMgr || sv.myRole === 'owner') ? ['dev', t('Developer'), 'terminal'] : null].filter(Boolean);
   let tab = tabsList.some((x) => x[0] === start) ? start : tabsList[0][0];
   const body = h('div.col.bt-panel'); let cfg = null; let help = [];
   if (isMgr) { try { const r = await api.get(`/api/servers/${sv.id}/bot`); cfg = r.bot; help = r.help; } catch (e) { toastErr(e); } }
@@ -73,6 +75,10 @@ export async function communityPanel(sv, { start = 'bot', onChannel, onChanged }
   async function paint() {
     if (tab === 'bots') return renderBots(body, sv, { onChannel: (id) => { onChannel && onChannel(id); mPromise.close(); }, onChanged });
     if (tab === 'apps') return renderApps(body, sv);
+    if (tab === 'events') return renderEvents(body, sv, { onChannel: (id) => { onChannel && onChannel(id); mPromise.close(); }, onChanged });
+    if (tab === 'insights') return renderInsights(body, sv);
+    if (tab === 'screen') return renderScreen(body, sv, { onChanged });
+    if (tab === 'dev') return renderDev(body, sv);
     if (tab === 'import') return renderImport(body, sv, { onChanged });
     if (tab === 'bot') {
       const name = h('input.input', { value: cfg.name, maxlength: 24 }); const ic = h('input.input', { value: cfg.icon, maxlength: 8, style: 'width:70px;text-align:center;font-size:20px' });
