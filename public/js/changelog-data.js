@@ -2,6 +2,51 @@
 // Each change: { type: 'new' | 'improved' | 'fixed', en: '…', es: '…' }. The view shows es for Spanish, en otherwise.
 export const CHANGELOG = [
   {
+    "v": "16.13",
+    "date": "2026-12-07",
+    "title": {
+      "en": "Nebulix team, Nebulix Mods server, events and developer mode",
+      "es": "Equipo de Nebulix, servidor Nebulix Mods, eventos y modo desarrollador"
+    },
+    "changes": [
+      {
+        "type": "new",
+        "en": "Apply for Nebulix moderator: a new “Nebulix team” page (Social menu, and a button in Nebulix HQ) with the form, the team and the state of your application.",
+        "es": "Aplicar a moderador de Nebulix: nueva página «Equipo de Nebulix» (menú Social y un botón en Nebulix HQ) con el formulario, el equipo y el estado de tu solicitud."
+      },
+      {
+        "type": "new",
+        "en": "Admins and the owner review applications on that page or with the buttons in the staff server: accepting makes the person a moderator.",
+        "es": "Los admins y el dueño revisan las solicitudes en esa página o con los botones del servidor del staff: al aceptar, la persona pasa a ser moderadora."
+      },
+      {
+        "type": "new",
+        "en": "Nebulix Mods: a private server for the whole staff with rules, reports, cases, applications, votes, an admins-only channel and a voice room. It follows the site roles automatically.",
+        "es": "Nebulix Mods: un servidor privado para todo el staff con normas, reportes, casos, solicitudes, votaciones, un canal solo para admins y una sala de voz. Sigue los roles de la web automáticamente."
+      },
+      {
+        "type": "new",
+        "en": "Server events with “Interested”, an announcement card and notices 15 minutes before and when they start.",
+        "es": "Eventos en los servidores con «Me interesa», tarjeta de anuncio y avisos 15 minutos antes y al empezar."
+      },
+      {
+        "type": "new",
+        "en": "Server insights for managers: messages and new members per day, most active channels and members.",
+        "es": "Estadísticas del servidor para los gestores: mensajes y miembros nuevos por día, canales y miembros más activos."
+      },
+      {
+        "type": "new",
+        "en": "Entry rules: new members accept the server rules before they can write.",
+        "es": "Normas de entrada: los miembros nuevos aceptan las normas del servidor antes de poder escribir."
+      },
+      {
+        "type": "new",
+        "en": "Developer mode for server owners and managers: copy server, channel, message and user IDs, see raw JSON and a developer panel with the Bot API.",
+        "es": "Modo desarrollador para dueños y gestores de servidores: copia IDs de servidor, canal, mensaje y usuario, mira el JSON en bruto y un panel de desarrollador con la Bot API."
+      }
+    ]
+  },
+  {
     "v": "16.12",
     "date": "2026-12-07",
     "title": {

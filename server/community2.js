@@ -299,7 +299,7 @@ function button(sv, ch, m, u, id) {
     return { ok: true, rated: k };
   }
   if (id === 'ma_open') return { modapp: true };
-  throw new HttpError(404, 'no_button', 'Unknown button');
+  return require('./community3').button(sv, ch, m, u, id);
 }
 
 // ---------------- moderator applications ----------------

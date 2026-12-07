@@ -7,6 +7,10 @@ import { modal } from './ui.js';
 import { startTour } from './tour.js';
 
 const ITEMS = [
+  ['shield', 'Apply for Nebulix moderator', 'Want to help? Fill in the form on the new Nebulix team page; admins review every application.', 'staff'],
+  ['bot', 'Community bots and Discord import', 'Suggestions, Counting, Starboard, Trivia, your own bots and webhooks; copy a Discord server with a template link.', 'chat'],
+  ['calendar', 'Server events', 'Plan events with “Interested”, an announcement card and reminders.', 'chat'],
+  ['terminal', 'Developer mode', 'Server owners can copy IDs, see raw JSON and use the developer panel.', 'chat'],
   ['pixel', 'Pixel Studio', 'Draw pixel art and animated sprites; export PNG, sprite sheets or animated GIFs.', 'pixel'],
   ['drum', 'Beat Maker', 'Make beats with eight drums and a bass synth; export WAV or save them to Drive.', 'beats'],
   ['gamepad', 'Touch controls in the Arena', 'Joystick, aim by dragging and buttons on phones and tablets; gamepads work too.', 'arena'],

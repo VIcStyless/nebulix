@@ -85,6 +85,7 @@ function serverView(sv, u) {
     canManage: perms.has('manage_server') || perms.has('manage_channels') || perms.has('manage_roles'), canMod: MODISH.some((p) => perms.has(p)),
     roles: P.rolesView(sv), everyone: sv.everyone.slice(), members: allMembers(sv).length,
     cats: (sv.cats || []).map((k) => ({ id: k.id, name: k.name })), modapp: !!(sv.modapp && sv.modapp.on),
+    hq: sv.id === S.meta.officialId, staff: !!sv.staff, events: require('../community3').upcoming(sv).length, screen: require('../community3').screenView(sv, u),
     channels: sv.channels.map((id) => S.channels[id]).filter((ch) => ch && P.canView(sv, ch, u)).map((ch) => {
       const log = logOf(ch.id); const last = log.length ? log[log.length - 1].id : null;
       return { id: ch.id, name: ch.name, topic: ch.topic, readOnly: !!ch.readOnly, slow: ch.slow || 0, last, private: P.isPrivate(ch), roles: P.isPrivate(ch) ? (ch.roles || []) : [], kind: ch.kind || 'text', emoji: ch.emoji || '', cat: ch.cat || '', ticket: ch.ticket ? { open: !!ch.ticket.open } : null, count: ch.kind === 'count' && ch.count ? { n: ch.count.n, best: ch.count.best } : null };
@@ -223,6 +224,7 @@ function vcJoin(conn, u, chId) {
 module.exports = function register(r) {
   require('./community-routes')(r, { serverOf, channelOf, needMember, serverView, allMembers, isMod, vc, vcBroadcast, vcKick });
   require('./community2-routes')(r, { serverOf, channelOf, needMember, serverView, allMembers });
+  require('./community3-routes')(r, { serverOf, channelOf, needMember, serverView, allMembers });
   r.get('/api/servers/:id/voice', { auth: true, verified: true }, async (c) => {
     const sv = serverOf(c.params.id); needMember(sv, c.user);
     const rooms = {}; for (const id of sv.channels) { const ch = S.channels[id]; if (ch && P.canView(sv, ch, c.user) && vc.rooms.has(id)) rooms[id] = vcState(id); }
@@ -233,7 +235,8 @@ module.exports = function register(r) {
   // ----- servers -----
   r.get('/api/servers', { auth: true, verified: true }, async (c) => {
     const list = visibleServers(c.user);
-    if (!list.some((s) => s.official)) { joinOfficial(c.user); return { servers: visibleServers(c.user).map((s) => serverView(P.ensureRoles(s), c.user)) }; }
+    try { require('../community3').syncStaff(c.user); } catch (e) { console.error('[community3] sync', e); }
+    if (!list.some((s) => s.id === S.meta.officialId)) { joinOfficial(c.user); return { servers: visibleServers(c.user).map((s) => serverView(P.ensureRoles(s), c.user)) }; }
     return { servers: list.map((s) => serverView(P.ensureRoles(s), c.user)) };
   });
 
@@ -306,6 +309,7 @@ module.exports = function register(r) {
   r.post('/api/servers/:id/invites', { auth: true, verified: true, limit: [20, 600000, 'user'] }, async (c) => {
     const sv = serverOf(c.params.id); needMember(sv, c.user);
     P.need(sv, c.user, 'invite', 'You cannot create invites here');
+    if (sv.staff) throw new HttpError(403, 'staff_server', 'The staff server has no invites: people join it when they get a staff role');
     const code = rid(5);
     S.invites[code] = { code, serverId: sv.id, by: c.user.id, uses: 0, max: 50, exp: now() + 7 * 86400000 };
     S.store.touch('invites');
@@ -491,6 +495,7 @@ module.exports = function register(r) {
     if (mem.mutedUntil && mem.mutedUntil > now()) throw new HttpError(403, 'muted', 'You are timed out in this server');
     if (!perms.has('send')) throw new HttpError(403, 'no_send', 'You cannot send messages in this server');
     if (ch.readOnly && !perms.has('post_readonly')) throw new HttpError(403, 'read_only', 'Only moderators can post here');
+    require('../community3').needScreen(sv, u);
     if (!msgLimiter.hit(u.id)) throw new HttpError(429, 'rate_limited', 'You are sending messages too fast');
     let content = cleanText(c.body.content || '').trim();
     const at = [];

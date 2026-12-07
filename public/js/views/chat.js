@@ -12,6 +12,7 @@ import { loadServers, markRead, serverUnread, serverMentions } from '../servers.
 import { serverSettingsModal, assignRolesModal, privacyFields, can, outranks, roleIdx } from './chat-roles.js';
 import { botUser, botExtras, communityPanel } from './chat-bot.js';
 import { chIcon, chLabel, channelFields, layoutModal, applyModal, importWizard } from './chat-plus.js';
+import { canDevMode, devOn, setDev, copyId, jsonModal, screenBanner } from './chat-more.js';
 import { actText, statusText } from '../status.js';
 import * as voice from '../voice.js';
 import * as vroom from '../voice-room.js';
@@ -91,6 +92,9 @@ function build(root, go) {
     mount(chanCol,
       h('button.cm-svhead', { type: 'button', 'aria-label': t('Server menu'), onClick: (e) => serverMenu(e.currentTarget) }, h('span.cm-svname', sv.name), sv.official ? h('span.pill.pro', t('Official')) : null, icon('more', 18)),
       sv.desc ? h('div.tiny.muted.cm-svdesc', sv.desc) : null,
+      sv.hq && !['owner', 'admin', 'mod'].includes(S.me.role) ? h('button.cx-apply', { type: 'button', onClick: () => go('staff') }, h('span', '🛡️'), h('span.grow', h('b', t('Apply for Nebulix moderator')), h('span.tiny', t('Help keep the community safe'))), icon('fwd', 14)) : null,
+      sv.staff && !sv.desc ? h('div.cx-staffpill', '🛡️ ' + t('Private server of the Nebulix team')) : null,
+      sv.events ? h('button.cx-evstrip', { type: 'button', onClick: () => communityPanel(sv, { start: 'events', onChannel: openChannelSoon, onChanged: refreshSv }) }, '📅 ', h('span.grow', t('{n} upcoming events', { n: sv.events })), icon('fwd', 13)) : null,
       h('div.cm-chlist', groupChannels(sv).map(([cat, list]) => [cat ? h('button.cm-cat' + (collapsed.has(cat.id) ? '.closed' : ''), { type: 'button', onClick: () => { if (collapsed.has(cat.id)) collapsed.delete(cat.id); else collapsed.add(cat.id); ls('cm.cats', [...collapsed]); paintChannels(); } }, icon('down', 11), h('span.grow', cat.name), list.some((c) => S.mentions[c.id]) ? h('span.nd') : null) : null,
         cat && collapsed.has(cat.id) ? list.filter((c) => c.id === chId).map(chRow) : list.map(chRow)])),
       can(sv, 'manage_channels') ? h('div.row.cm-addrow', h('button.btn.sm.ghost.cm-addch', { type: 'button', onClick: createChannel }, icon('plus', 15), t('Add channel')), h('button.btn.sm.ghost.icon', { type: 'button', title: t('Categories and order'), 'aria-label': t('Categories and order'), onClick: () => layoutModal(sv, async () => { await loadServers(); paintChannels(); }) }, icon('layers', 15))) : null);
@@ -125,6 +129,15 @@ function build(root, go) {
       { label: t('Levels'), icon: 'trophy', onClick: () => communityPanel(sv, { start: 'levels', onChannel: openChannelSoon }) },
       { label: t('Tickets'), icon: 'mail', onClick: () => communityPanel(sv, { start: 'tickets', onChannel: openChannelSoon }) },
       { label: t('Bots'), icon: 'bot', onClick: () => communityPanel(sv, { start: 'bots', onChannel: openChannelSoon, onChanged: refreshSv }) },
+      { label: t('Events'), icon: 'calendar', onClick: () => communityPanel(sv, { start: 'events', onChannel: openChannelSoon, onChanged: refreshSv }) },
+      can(sv, 'manage_server') ? { label: t('Server insights'), icon: 'chart', onClick: () => communityPanel(sv, { start: 'insights', onChannel: openChannelSoon }) } : null,
+      can(sv, 'manage_server') ? { label: t('Entry rules'), icon: 'book', onClick: () => communityPanel(sv, { start: 'screen', onChannel: openChannelSoon, onChanged: refreshSv }) } : null,
+      sv.hq && !['owner', 'admin', 'mod'].includes(S.me.role) ? { label: t('Apply for Nebulix moderator'), icon: 'shield', onClick: () => go('staff') } : null,
+      ['owner', 'admin'].includes(S.me.role) ? { label: t('Nebulix staff applications'), icon: 'inbox', onClick: () => go('staff') } : null,
+      canDevMode() ? { hr: true } : null,
+      canDevMode() ? { label: devOn() ? t('Developer mode: on') : t('Developer mode: off'), icon: 'terminal', onClick: () => { setDev(!devOn()); paintChannels(); paintMain(); paintMsgs('keep'); } } : null,
+      devOn() ? { label: t('Copy server ID'), icon: 'copy', onClick: () => copyId(sv.id, t('Server ID')) } : null,
+      devOn() && (can(sv, 'manage_server') || sv.myRole === 'owner' || ['owner', 'admin'].includes(S.me.role)) ? { label: t('Developer panel'), icon: 'terminal', onClick: () => communityPanel(sv, { start: 'dev', onChannel: openChannelSoon }) } : null,
       sv.modapp && sv.myRole === 'member' ? { label: t('Apply for moderator'), icon: 'shield', onClick: () => applyModal(sv) } : null,
       can(sv, 'manage_server') || can(sv, 'manage_roles') ? { label: t('Moderator applications'), icon: 'inbox', onClick: () => communityPanel(sv, { start: 'apps', onChannel: openChannelSoon }) } : null,
       can(sv, 'manage_server') || can(sv, 'manage_messages') || can(sv, 'ban') || can(sv, 'kick') || can(sv, 'timeout') ? { label: t('Bot & moderation'), icon: 'spark', onClick: () => communityPanel(sv, { onChannel: openChannelSoon }) } : null,
@@ -181,6 +194,7 @@ function build(root, go) {
         ch.emoji ? h('span.cm-chemoji.big', ch.emoji) : icon(chIcon(ch), 20), h('div.grow', { style: 'min-width:0' }, h('b', ch.name), ch.topic ? h('div.tiny.muted.cm-topic', ch.topic) : null),
         ch.slow ? h('span.pill', { title: t('Slowmode') }, icon('clock', 13), ' ' + ch.slow + 's') : null,
         vcBtn(ch),
+        devOn() ? h('button.btn.ghost.icon', { type: 'button', 'aria-label': t('Copy channel ID'), title: t('Copy channel ID') + ' · ' + ch.id, onClick: () => copyId(ch.id, t('Channel ID')) }, icon('copy', 17)) : null,
         h('button.btn.ghost.icon', { type: 'button', 'aria-label': t('Search messages'), title: t('Search messages'), onClick: () => searchModal(ch) }, icon('search', 18)),
         h('button.btn.ghost.icon', { type: 'button', 'aria-label': t('Pinned messages'), title: t('Pinned messages'), onClick: () => pinsModal(ch) }, icon('pin', 18)),
         h('button.btn.ghost.icon', { type: 'button', 'aria-label': t('Members'), 'aria-pressed': String(membersOpen), onClick: toggleMembers }, icon('users', 20))),
@@ -241,7 +255,9 @@ function build(root, go) {
       mine ? h('button.cm-ab', { type: 'button', 'aria-label': t('Edit'), onClick: () => { editing = { id: m.id, text: m.c }; paintMsgs('keep'); const ed = msgsEl.querySelector('.cm-edit textarea'); if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); } } }, icon('edit', 16)) : null,
       !sys && can(sv, 'manage_messages') ? h('button.cm-ab', { type: 'button', 'aria-label': m.pin ? t('Unpin') : t('Pin'), title: m.pin ? t('Unpin') : t('Pin'), onClick: () => togglePin(m) }, icon('pin', 16)) : null,
       canDel ? h('button.cm-ab', { type: 'button', 'aria-label': t('Delete'), onClick: () => delMsg(m) }, icon('trash', 16)) : null,
-      !mine && !sys ? h('button.cm-ab', { type: 'button', 'aria-label': t('Report'), onClick: () => report(m) }, icon('flag', 16)) : null);
+      !mine && !sys ? h('button.cm-ab', { type: 'button', 'aria-label': t('Report'), onClick: () => report(m) }, icon('flag', 16)) : null,
+      devOn() ? h('button.cm-ab', { type: 'button', 'aria-label': t('Copy message ID'), title: t('Copy message ID'), onClick: () => copyId(m.id, t('Message ID')) }, icon('copy', 16)) : null,
+      devOn() ? h('button.cm-ab', { type: 'button', 'aria-label': t('See JSON'), title: t('See JSON'), onClick: () => jsonModal(t('Message') + ' ' + m.id, Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith('_')))) }, icon('terminal', 16)) : null);
     const body = editing && editing.id === m.id ? editBox(m) : (m.c ? h('div.cm-text', richText(m._tr && !m._tr.orig ? m._tr.text : m.c, { go, me: S.me.username, roles: mentionRoles(), myRoles: myRoleNames() }), m.e ? h('span.tiny.muted', ' (' + t('edited') + ')') : null) : null);
     if (body && body.classList && body.classList.contains('cm-text') && !sys) { const bs = bubbleStyle(u); if (bs) { Object.assign(body.style, bs); body.classList.add('cm-bubbled'); } }
     const trNote = m._tr ? h('div.cm-trnote', icon('translate', 11), m._tr.loading ? t('Translating…') : m._tr.orig ? t('Original') : t('Translated'), m._tr.loading ? null : h('button', { type: 'button', onClick: () => { m._tr.orig = !m._tr.orig; paintMsgs('keep'); } }, m._tr.orig ? t('Show translation') : t('Show original'))) : null;
@@ -350,6 +366,7 @@ function build(root, go) {
     const sv = curSv(); const ch = curCh(); if (!composerBox || !sv || !ch) return;
     const canPost = (!ch.readOnly || can(sv, 'post_readonly')) && can(sv, 'send');
     if (!canPost) { mount(composerBox, h('div.cm-ro', icon('lock', 16), !can(sv, 'send') ? t('You do not have permission to send messages here.') : t('Only moderators can post in this channel.'))); return; }
+    if (sv.screen && !sv.screen.ok) { mount(composerBox, screenBanner(sv, () => paintComposer())); return; }
     extraBox = h('div.cm-extra');
     ta = h('textarea.input.dm-ta.cm-ta', { rows: '1', maxlength: '2000', placeholder: t('Message #{n}', { n: ch.name }), 'aria-label': t('Message'),
       onInput: () => { autosize(); typingPing(); cmdHint(); }, onKeydown: (e) => { if (e.key === 'Tab' && hintEl && hintEl._pick) { e.preventDefault(); hintEl._pick(); return; } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { if (hintEl && hintEl._pick) { e.preventDefault(); hintEl._pick(); return; } e.preventDefault(); send(); } else if (e.key === 'Escape') { if (hintEl) { hintEl.remove(); hintEl = null; } else if (replyTo) { replyTo = null; paintExtras(); } } },
@@ -514,6 +531,7 @@ function build(root, go) {
       st && statusText(st) ? { label: statusText(st), icon: 'smile', disabled: true } : null,
       ac ? { label: actText(ac), icon: 'spark', disabled: true } : null,
       { label: t('View profile'), icon: 'user', onClick: () => go('profile', u.username) },
+      devOn() ? { label: t('Copy user ID'), icon: 'copy', onClick: () => copyId(u.id, t('User ID')) } : null,
       !me ? { label: t('Message'), icon: 'mail', onClick: () => go('dm', u.id) } : null,
       !me && !isFriend ? { label: t('Add friend'), icon: 'plus', onClick: async () => { try { const r = await api.post('/api/friends/request', { username: u.username }); toast(r.accepted ? t('You are now friends!') : t('Friend request sent.'), 'good'); } catch (e) { toastErr(e); } } } : null,
       !me ? { label: t('Challenge to a duel'), icon: 'gamepad', onClick: () => go('arcade', { tab: 'duels' }) } : null,
