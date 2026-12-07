@@ -5238,6 +5238,8 @@ export default {
   "Allow pop-ups to open the hidden tab": "Permite las ventanas emergentes para abrir la pestaña oculta",
   "Links": "Links",
   "Main address": "Dirección principal",
+  "Blocked here? Try another address:": "¿Bloqueado aquí? Prueba otra dirección:",
+  "You are here": "Estás aquí",
   "Custom domain": "Dominio propio",
   "not answering": "no responde",
   "Hidden tab": "Pestaña oculta",

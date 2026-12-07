@@ -654,3 +654,6 @@ a.link { color: var(--accent); cursor: pointer; text-decoration: none; } a.link:
 .adm-report { display: grid; gap: 4px; } .adm-report.done { opacity: .6; }
 .adm-code { display: flex; align-items: center; gap: 10px; padding: 10px 12px; flex-wrap: wrap; } .adm-code code { font-family: var(--mono); font-weight: 700; } .adm-code.off { opacity: .55; }
 .adm-audit { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); } .adm-audit .pill { font-size: .66rem; }
+.auth-links { margin-top: 20px; padding-top: 14px; border-top: var(--bw) solid var(--line); display: flex; flex-direction: column; gap: 8px; } .auth-links:empty { display: none; }
+.auth-links-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.auth-link { font-size: .8rem; padding: 4px 10px; border-radius: 999px; border: var(--bw) solid var(--line); color: var(--text); text-decoration: none; } .auth-link:hover { border-color: var(--accent); } .auth-link.here { opacity: .6; }
